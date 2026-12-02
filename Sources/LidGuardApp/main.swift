@@ -4,7 +4,7 @@ import LidGuardCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let appVersion: String = {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4.1"
     }()
     private static let githubURL = URL(string: "https://github.com/tugayoktayokay/lidguard")!
     private static let updateCheckIntervalSeconds: TimeInterval = 24 * 60 * 60
@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         static let edgeOnly = "lidguard.edgeTriggerOnly"
         static let pauseOnExternalDisplay = "lidguard.pauseOnExternalDisplay"
         static let autoCheckUpdates = "lidguard.autoCheckUpdates"
+        static let lastPromptedVersion = "lidguard.lastPromptedVersion"
         static let language = "lidguard.language"
     }
 
@@ -368,7 +369,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 case .updateAvailable(let release):
                     self.availableUpdate = release
                     self.updateUI()
-                    if userInitiated {
+                    let lastPrompted = UserDefaults.standard.string(forKey: Keys.lastPromptedVersion)
+                    if userInitiated || lastPrompted != release.version {
+                        UserDefaults.standard.set(release.version, forKey: Keys.lastPromptedVersion)
                         self.promptUpdate(release)
                     }
                 case .upToDate(let current):
