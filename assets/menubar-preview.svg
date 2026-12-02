@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 440" width="920" height="440">
+  <defs>
+    <linearGradient id="desk" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="50%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#082f49"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- Wallpaper Canvas -->
+  <rect width="920" height="440" rx="18" fill="url(#desk)"/>
+  <rect x="1" y="1" width="918" height="438" rx="17" fill="none" stroke="#ffffff" stroke-opacity="0.12"/>
+
+  <!-- macOS Menu Bar -->
+  <rect x="0" y="0" width="920" height="34" rx="18" fill="#0f172a" fill-opacity="0.88"/>
+  <rect x="0" y="18" width="920" height="16" fill="#0f172a" fill-opacity="0.88"/>
+  <line x1="0" y1="34" x2="920" y2="34" stroke="#ffffff" stroke-opacity="0.1"/>
+
+  <!-- Left menu bar items -->
+  <text x="20" y="22" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700" fill="#f8fafc">  Finder   File   Edit   View</text>
+
+  <!-- Right menu bar items with highlighted LidGuard icon -->
+  <rect x="576" y="4" width="38" height="26" rx="6" fill="#3b82f6" fill-opacity="0.45"/>
+  <text x="595" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#ffffff">🌙</text>
+  <text x="632" y="22" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5" font-weight="500" fill="#cbd5e1">Wi-Fi   100%   Tue 15:20</text>
+
+  <!-- Left Annotation Callout -->
+  <g transform="translate(46, 98)">
+    <rect width="268" height="252" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="22" y="38" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">Zero-Clutter Menu Bar</text>
+    <text x="22" y="66" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">• Live ambient lux readout</text>
+    <text x="22" y="92" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">• 1-click Pause / Resume</text>
+    <text x="22" y="118" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">• 1-click Sensor Calibration</text>
+    <text x="22" y="144" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">• Isolated Dry-Run Test Mode</text>
+    <text x="22" y="170" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">• Instant 5-Language Switcher</text>
+    <text x="22" y="196" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">• Auto-syncing Launch at Login</text>
+
+    <rect x="22" y="214" width="132" height="24" rx="12" fill="#22c55e" fill-opacity="0.18" stroke="#22c55e" stroke-opacity="0.45"/>
+    <text x="88" y="230" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#86efac">0.0% Idle CPU</text>
+  </g>
+
+  <!-- Main Dropdown Menu -->
+  <g transform="translate(362, 42)" filter="url(#shadow)">
+    <rect width="290" height="366" rx="12" fill="#1e293b" fill-opacity="0.96" stroke="#ffffff" stroke-opacity="0.16"/>
+
+    <!-- Hover highlight on Active item -->
+    <rect x="7" y="8" width="276" height="28" rx="6" fill="#3b82f6"/>
+    <text x="20" y="27" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#ffffff">Status: Active (Click to Pause)</text>
+
+    <text x="20" y="54" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5" fill="#94a3b8">Ambient Light: 14.20 lux (930611)</text>
+
+    <line x1="12" y1="68" x2="278" y2="68" stroke="#ffffff" stroke-opacity="0.1"/>
+
+    <text x="20" y="92" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#f1f5f9">Sensitivity</text>
+    <text x="268" y="92" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">▸</text>
+
+    <text x="20" y="122" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#f1f5f9">Advanced &amp; Diagnostics</text>
+    <text x="268" y="122" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">▸</text>
+
+    <text x="20" y="152" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#f1f5f9">Language</text>
+    <text x="268" y="152" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#94a3b8">▸</text>
+
+    <text x="20" y="182" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#f1f5f9">✓  Launch at Login</text>
+
+    <line x1="12" y1="198" x2="278" y2="198" stroke="#ffffff" stroke-opacity="0.1"/>
+
+    <text x="20" y="222" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#f1f5f9">Sleep Now</text>
+    <text x="20" y="252" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#f1f5f9">About LidGuard</text>
+
+    <line x1="12" y1="268" x2="278" y2="268" stroke="#ffffff" stroke-opacity="0.1"/>
+
+    <text x="20" y="292" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#f1f5f9">Quit LidGuard</text>
+    <text x="268" y="292" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#94a3b8">⌘Q</text>
+
+    <!-- Footer tag -->
+    <rect x="14" y="314" width="262" height="38" rx="8" fill="#0f172a" fill-opacity="0.7" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="145" y="337" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" fill="#94a3b8">Live updates every 0.6s while open</text>
+  </g>
+
+  <!-- Submenu Preview -->
+  <g transform="translate(658, 132)" filter="url(#shadow)">
+    <rect width="236" height="174" rx="12" fill="#1e293b" fill-opacity="0.96" stroke="#ffffff" stroke-opacity="0.16"/>
+    <text x="16" y="28" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5" fill="#f1f5f9">🧪 Dry-Run Test Mode</text>
+    <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5" fill="#f1f5f9">✓  Dark Room Protection</text>
+    <line x1="12" y1="68" x2="224" y2="68" stroke="#ffffff" stroke-opacity="0.1"/>
+    <text x="16" y="92" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" fill="#94a3b8">Threshold: 0.76 lux (50000)</text>
+    <text x="16" y="116" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" fill="#94a3b8">State: Bright (monitoring)</text>
+    <text x="16" y="140" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" fill="#94a3b8">Dry-Run Triggers: 0</text>
+  </g>
+</svg>

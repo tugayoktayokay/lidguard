@@ -1,100 +1,130 @@
-# LidGuard
+<div align="center">
 
-**Languages:** **English** | [Türkçe](README.tr.md)
+<img src="assets/banner.svg" alt="LidGuard Banner" width="100%" />
 
-**Native macOS menu bar app that restores automatic sleep when closing a MacBook lid with a broken Hall (magnetic) sensor.**
+<br/>
 
-Built specifically for Apple Silicon MacBooks (including **M1 MacBook Air**, which lacks both a Lid Angle Sensor and an internal MEMS accelerometer), **LidGuard** reads the built-in ambient light sensor directly via **IOKit** with zero subprocesses, near-zero CPU/battery overhead, and smart protections against false triggers in dark rooms.
+**English** · [Türkçe](README.tr.md)
+
+<p>
+  <a href="https://github.com/tugayoktayokay/lidguard/releases/latest">
+    <img src="https://img.shields.io/github/v/release/tugayoktayokay/lidguard?style=for-the-badge&color=6366f1&label=Download" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-0ea5e9?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 13+" />
+  <img src="https://img.shields.io/badge/Apple%20Silicon-M1%20%E2%80%93%20M4-10b981?style=for-the-badge" alt="Apple Silicon M1-M4" />
+  <img src="https://img.shields.io/badge/Swift-Native%20IOKit-f97316?style=for-the-badge&logo=swift&logoColor=white" alt="Swift Native IOKit" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
+  </a>
+</p>
+
+<h3>
+  Restore automatic lid-close sleep on MacBooks with a broken Hall sensor — natively, silently, and safely.
+</h3>
+
+<p>
+  <a href="https://github.com/tugayoktayokay/lidguard/releases/latest"><b>⬇ Download LidGuard.app</b></a>
+  &nbsp;·&nbsp;
+  <a href="#-how-it-works">How It Works</a>
+  &nbsp;·&nbsp;
+  <a href="#-isolated-testing-without-sleeping-your-mac">Dry-Run Test Mode</a>
+  &nbsp;·&nbsp;
+  <a href="#-comparison">Comparison</a>
+</p>
+
+</div>
+
+---
+
+## Preview
+
+<div align="center">
+  <img src="assets/menubar-preview.svg" alt="LidGuard Menu Bar UI Preview" width="820" />
+</div>
 
 ---
 
 ## Why LidGuard?
 
-When a MacBook's Hall sensor fails (or a replacement display is missing its lid magnet), closing the lid leaves the screen on and drains the battery in your bag.
+When a MacBook's Hall (magnetic) sensor fails — or a replacement screen is missing its lid magnet — closing the lid leaves the display on, the Mac unlocked, and the battery draining in your bag.
 
-Existing shell-script workarounds spawn `ioreg -l | grep ...` every 0.4 seconds and blindly sleep your Mac whenever the room is dark. **LidGuard** solves this cleanly:
+On **M1 MacBook Air (A2337)**, Apple included neither a hinge **Lid Angle Sensor** (introduced on M2 Air / M1 Pro 14") nor an internal **SPU Accelerometer**. The **Ambient Light Sensor** is the only reliable passive internal sensor left.
 
-- **Native IOKit Sensor Access (Zero Subprocesses):** Queries `IOMobileFramebuffer`'s `AmbientBrightness` directly in Swift — no background `bash`/`ioreg` polling loops, and automatically selects the active display pipe's max reading.
-- **Triple False-Trigger Protection:**
-  1. **User Activity Guard (`CGEventSource`):** Never sleeps while you are actively using the keyboard or trackpad.
-  2. **Dark Room Edge-Trigger Mode:** Only triggers when light *drops* from bright to dark (closing the lid), preventing unexpected sleep if you wake or use your Mac in an already dark room.
-  3. **Wake Cooldown:** Automatically pauses for 10 seconds after waking from sleep to prevent sleep loops.
-- **Menu Bar Controls:** 1-click **Pause/Resume**, live lux readout, sensitivity presets, 1-click **Calibrate**, **Launch at Login**, and live **Language** switcher (**Auto**, English, Türkçe, Deutsch, Español, Français).
-- **Isolated Dry-Run Test Mode:** Test the real ambient light sensor on any Mac **without actually sleeping the machine**.
+### Comparison
 
----
-
-## Compatibility
-
-| Device | Support |
-| --- | --- |
-| MacBook Air M1 (A2337) | Supported |
-| MacBook Air M2 / M3 / M4 | Supported |
-| MacBook Pro M1 / M2 / M3 / M4 | Supported |
-| macOS 13 Ventura or later | Supported |
+| Feature | **LidGuard** | Shell Script (`ioreg -l`) | `LidAngleSensor` |
+| :--- | :---: | :---: | :---: |
+| Works on **M1 MacBook Air (A2337)** | ✅ | ✅ | ❌ *(no angle sensor)* |
+| Works when **Hall sensor is broken** | ✅ | ✅ | ❌ |
+| **Zero subprocesses** (Native IOKit) | ✅ | ❌ *(spawns `ioreg` loop)* | ✅ |
+| **External display safe** (ignores dummy `65536` pipes) | ✅ | ❌ | — |
+| **Dark-room protection** (edge-trigger + idle guard) | ✅ | ❌ | — |
+| **Isolated Dry-Run test mode** | ✅ | ❌ | — |
+| **Menu bar UI + 5 Languages + Launch at Login** | ✅ | ❌ | — |
 
 ---
 
-## Quick Install
+## How It Works
 
-### Option 1: Download Prebuilt App (Releases)
-1. Download `LidGuard-macOS-arm64.zip` from [GitHub Releases](../../releases).
-2. Unzip and move `LidGuard.app` into `/Applications`.
-3. Open `LidGuard.app` (on first launch, right-click → **Open** if macOS Gatekeeper prompts for an unsigned developer app).
+```mermaid
+flowchart LR
+    A["Built-in Display Pipe<br/>IOKit AmbientBrightness"] --> B{"Below<br/>Threshold?"}
+    B -- No --> C["Reset Counter<br/>Mark Room Bright"]
+    B -- Yes --> D{"3-Layer Guard<br/>• Edge-Trigger OK?<br/>• Idle ≥ 2.5s?<br/>• Wake Cooldown OK?"}
+    D -- Blocked --> E["Stay Awake<br/>(No False Sleep)"]
+    D -- Passed --> F{"3 Consecutive<br/>Hits (~1.8s)?"}
+    F -- Yes --> G["Dry-Run: Beep + Log<br/>Normal: pmset sleepnow"]
+```
 
-### Option 2: Build from Source
-Requires macOS 13+ with Xcode Command Line Tools (`xcode-select --install`):
+---
+
+## Installation
+
+### Option 1 — Download Prebuilt App (Recommended)
+
+1. Download **`LidGuard-macOS-arm64.zip`** from [**GitHub Releases**](https://github.com/tugayoktayokay/lidguard/releases/latest).
+2. Unzip and drag **`LidGuard.app`** into `/Applications`.
+3. On first launch, right-click **`LidGuard.app` → Open** *(ad-hoc signed open-source binary)*.
+4. Click **`🌙`** in your menu bar → enable **Launch at Login**.
+
+### Option 2 — Build from Source
 
 ```bash
 git clone https://github.com/tugayoktayokay/lidguard.git
 cd lidguard
-chmod +x scripts/build-app.sh
 ./scripts/build-app.sh
-cp -R dist/LidGuard.app /Applications/
-open /Applications/LidGuard.app
+open dist/LidGuard.app
 ```
 
 ---
 
-## Testing Safely in Isolation
+## Isolated Testing (Without Sleeping Your Mac)
 
-You can verify LidGuard thoroughly **without ever putting your Mac to sleep**:
+LidGuard ships with **3 layers of isolated testing** so you can verify every rule on any Mac without risking unexpected sleep:
 
-### 1. Deterministic Unit Tests
-Tests the entire state machine (lid close, user typing in dark room, wake cooldown, dark-room edge protection, dry-run mode) in milliseconds with mocked sensor values:
-
-```bash
-swift test
-```
-
-### 2. Live Sensor Probe (Single Read)
-Verify your Mac's ambient light sensor and HID idle timer from Terminal:
-
-```bash
-.build/release/LidGuard --probe
-```
-
-### 3. Live Dry-Run Test Mode (Real Sensor, Zero Sleep)
-Launch the menu bar app in Dry-Run mode:
-
-```bash
-/Applications/LidGuard.app/Contents/MacOS/LidGuard --dry-run
-```
-
-Or enable **Dry-Run Test Mode (Never Sleeps)** directly from the menu bar icon (`🌙` turns into `🧪`). Cover the ambient light sensor next to the webcam with your finger for ~3 seconds without touching the keyboard/trackpad — LidGuard will beep and log `DRY-RUN sleep` in the menu instead of sleeping your Mac.
+| Mode | Command | What It Does |
+| :--- | :--- | :--- |
+| **Unit Tests** | `swift test` | Runs 10 deterministic tests (normal lid close, dark-room typing, wake cooldown, dry-run, LaunchAgent sync, all 5 languages) in ~4 ms. |
+| **Live Sensor Probe** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --probe` | Prints current built-in lux reading + HID idle seconds and exits immediately. |
+| **Live Dry-Run Mode** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --dry-run` | Launches with **`🧪`** icon. Cover the sensor next to the camera for ~2s — plays a beep and logs the trigger **without sleeping**. |
 
 ---
 
-## Calibration
+<details>
+<summary><b>Technical Details & FAQ</b></summary>
 
-1. Click the **LidGuard** menu bar icon to inspect **Ambient Light** in real time.
-2. Cover the sensor (or dim the room) and either choose a preset under **Sensitivity Threshold** (`10,000` Pitch Black / `50,000` Normal / `100,000` Sensitive) or click **Calibrate (+20% above current light)**.
-3. Enable **Launch at Login** from the menu bar once you're happy with the threshold.
+<br/>
 
-> **Note:** Because the hardware Hall sensor is broken, opening the lid will not wake the Mac automatically — press any key or Touch ID to wake it.
+- **Why doesn't the screen auto-wake when I open the lid?**  
+  `pmset sleepnow` puts macOS into full System Sleep so your battery doesn't drain in your bag. Because the Hall sensor is broken, press any key or Touch ID to wake after opening the lid.
+- **How does Launch at Login work if I move the app?**  
+  LidGuard writes a standard `~/Library/LaunchAgents/com.tugayoktayokay.lidguard.plist` and automatically syncs the executable path on startup if you move `LidGuard.app` from Downloads to `/Applications`.
+- **Supported Languages:** Auto (System), English, Türkçe, Deutsch, Español, Français.
+
+</details>
 
 ---
 
-## License
-
-[MIT](LICENSE)
+<div align="center">
+  Built with Swift & IOKit by <b>Tugay Oktay Okay</b> · Released under the <a href="LICENSE">MIT License</a>
+</div>

@@ -1,25 +1,80 @@
-# LidGuard
+<div align="center">
 
-**Diller:** [English](README.md) | **Türkçe**
+<img src="assets/banner.svg" alt="LidGuard Banner" width="100%" />
 
-**Hall (kapak) sensörü arızalı Apple Silicon MacBook’lar (M1/M2/M3/M4) için native macOS menü çubuğu uygulaması.**
+<br/>
 
-MacBook’unuzun kapak sensörü bozulduğunda ekran kapağı kapatsanız bile açık kalır, cihaz kilitlenmez ve çantada pil tükenir. M1 MacBook Air (A2337) modelinde ne menteşe açı sensörü (Lid Angle Sensor) ne de SPU ivmeölçer/jiroskop bulunur — geriye kalan tek pasif dahili sensör **Ortam Işığı Sensörüdür**.
+[English](README.md) · **Türkçe**
 
-LidGuard bu sensörü **doğrudan macOS IOKit API’si üzerinden sıfır alt süreçle** okur ve 3 katmanlı yanlış tetikleme korumasıyla kapağı kapattığınızda cihazınızı güvenle uyutur.
+<p>
+  <a href="https://github.com/tugayoktayokay/lidguard/releases/latest">
+    <img src="https://img.shields.io/github/v/release/tugayoktayokay/lidguard?style=for-the-badge&color=6366f1&label=%C4%B0ndir" alt="Son Sürüm" />
+  </a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-0ea5e9?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 13+" />
+  <img src="https://img.shields.io/badge/Apple%20Silicon-M1%20%E2%80%93%20M4-10b981?style=for-the-badge" alt="Apple Silicon M1-M4" />
+  <img src="https://img.shields.io/badge/Swift-Native%20IOKit-f97316?style=for-the-badge&logo=swift&logoColor=white" alt="Swift Native IOKit" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/Lisans-MIT-64748b?style=for-the-badge" alt="MIT Lisansı" />
+  </a>
+</p>
+
+<h3>
+  Hall (kapak) sensörü arızalı Apple Silicon MacBook’larda otomatik kapak uykusunu native, sessiz ve güvenli şekilde geri kazandırır.
+</h3>
+
+<p>
+  <a href="https://github.com/tugayoktayokay/lidguard/releases/latest"><b>⬇ LidGuard.app İndir</b></a>
+  &nbsp;·&nbsp;
+  <a href="#nas%C4%B1l-%C3%A7al%C4%B1%C5%9F%C4%B1r">Nasıl Çalışır?</a>
+  &nbsp;·&nbsp;
+  <a href="#i%CC%87zole-test-maci-uyutmadan">Dry-Run Test Modu</a>
+  &nbsp;·&nbsp;
+  <a href="#kar%C5%9F%C4%B1la%C5%9Ft%C4%B1rma">Karşılaştırma</a>
+</p>
+
+</div>
 
 ---
 
-## Öne Çıkan Özellikler
+## Önizleme
 
-- **%100 Native Swift (AppKit + IOKit):** Sürekli `bash` / `ioreg` süreci açmaz; sadece dahili MacBook ekran panelini (`IOMFBSupports2DBL`) okuyarak harici monitörlerin sabit `65536` (`1.00 lux`) maskelemesini engeller.
-- **3 Katmanlı Yanlış Tetikleme Koruması:**
-  1. **Klavye / Trackpad Koruması:** Son 2.5 saniye içinde etkileşim varsa karanlık odada bile uyutmaz.
-  2. **Karanlık Oda (Ani Düşüş) Koruması:** Oda zaten karanlıksa uyutmaz; sadece ışık birden kapak kapanma seviyesine düştüğünde tetiklenir.
-  3. **Uyku Sonrası Bekleme:** Uyandıktan sonra 10 saniye boyunca tekrar uyutmaz (uyku döngüsüne girmez).
-- **Sade Menü Çubuğu Arayüzü:** Tek tıkla Duraklat/Başlat, canlı lux göstergesi, hassasiyet ön ayarları, tek tıkla **Kalibre Et**, **Gelişmiş & Tanılama** alt menüsü, **Oturum Açılışında Başlat** ve **Hakkında** penceresi.
-- **Çoklu Dil Desteği:** Otomatik (Sistem), English, Türkçe, Deutsch, Español, Français.
-- **İzole Test Modu (Dry-Run):** Mac’inizi gerçekten uyutmadan canlı sensörle test edebilirsiniz.
+<div align="center">
+  <img src="assets/menubar-preview.svg" alt="LidGuard Menü Çubuğu Önizleme" width="820" />
+</div>
+
+---
+
+## Neden LidGuard?
+
+MacBook’un Hall (mıknatıs) sensörü bozulduğunda — veya değişen ekranda kapak mıknatısı eksik kaldığında — kapağı kapatsanız bile ekran açık kalır, sistem kilitlenmez ve çantada pil tükenir.
+
+**M1 MacBook Air (A2337)** modelinde ne menteşe **Lid Angle Sensor** (M2 Air / M1 Pro 14" ile geldi) ne de dahili **SPU ivmeölçer** bulunur. Geriye kalan tek pasif dahili sensör **Ortam Işığı Sensörüdür**.
+
+### Karşılaştırma
+
+| Özellik | **LidGuard** | Shell Script (`ioreg -l`) | `LidAngleSensor` |
+| :--- | :---: | :---: | :---: |
+| **M1 MacBook Air (A2337)** desteği | ✅ | ✅ | ❌ *(açı sensörü yok)* |
+| **Bozuk Hall sensöründe** çalışır | ✅ | ✅ | ❌ |
+| **Sıfır alt süreç** (Native IOKit) | ✅ | ❌ *(sürekli `ioreg` açar)* | ✅ |
+| **Harici monitör güvenli** (sahte `65536` borusunu atlar) | ✅ | ❌ | — |
+| **Karanlık oda koruması** (ani düşüş + aktivite kilidi) | ✅ | ❌ | — |
+| **İzole Dry-Run test modu** | ✅ | ❌ | — |
+| **Menü çubuğu + 5 Dil + Otomatik Başlatma** | ✅ | ❌ | — |
+
+---
+
+## Nasıl Çalışır?
+
+```mermaid
+flowchart LR
+    A["Dahili Ekran Borusu<br/>IOKit AmbientBrightness"] --> B{"Eşik<br/>Altında mı?"}
+    B -- Hayır --> C["Sayacı Sıfırla<br/>Ortam Aydınlık"]
+    B -- Evet --> D{"3 Katmanlı Koruma<br/>• Ani Düşüş mü?<br/>• Boşta ≥ 2.5sn?<br/>• Uyku Beklemesi OK?"}
+    D -- Engellendi --> E["Uyanık Kal<br/>(Yanlış Uyku Yok)"]
+    D -- Geçti --> F{"3 Ardışık<br/>Ölçüm (~1.8sn)?"}
+    F -- Evet --> G["Dry-Run: Bip + Kayıt<br/>Normal: pmset sleepnow"]
+```
 
 ---
 
@@ -27,10 +82,10 @@ LidGuard bu sensörü **doğrudan macOS IOKit API’si üzerinden sıfır alt s�
 
 ### Seçenek 1 — Hazır Uygulamayı İndir (Önerilen)
 
-1. [GitHub Releases](https://github.com/tugayoktayokay/lidguard/releases/latest) sayfasından `LidGuard-macOS-arm64.zip` dosyasını indirin.
-2. Zip’i açıp `LidGuard.app` dosyasını `/Applications` klasörüne taşıyın.
-3. İlk açılışta ad-hoc imza nedeniyle Gatekeeper uyarısı çıkarsa uygulamaya sağ tıklayıp **Aç** deyin.
-4. Menü çubuğundaki `🌙` ikonundan **Oturum Açılışında Başlat** seçeneğini işaretleyin.
+1. [**GitHub Releases**](https://github.com/tugayoktayokay/lidguard/releases/latest) sayfasından **`LidGuard-macOS-arm64.zip`** dosyasını indirin.
+2. Zip’i açıp **`LidGuard.app`** dosyasını `/Applications` klasörüne sürükleyin.
+3. İlk açılışta **`LidGuard.app` → Sağ Tık → Aç** deyin *(açık kaynak ad-hoc imza)*.
+4. Menü çubuğundaki **`🌙`** ikonundan **Oturum Açılışında Başlat** seçeneğini işaretleyin.
 
 ### Seçenek 2 — Kaynaktan Derle
 
@@ -45,27 +100,29 @@ open dist/LidGuard.app
 
 ## İzole Test (Mac’i Uyutmadan)
 
-### 1. Birim Testleri
-```bash
-swift test
-```
-
-### 2. Tek Seferlik Canlı Sensör Ölçümü
-```bash
-/Applications/LidGuard.app/Contents/MacOS/LidGuard --probe
-```
-
-### 3. Canlı Dry-Run Test Modu (Asla Uyutmaz)
-```bash
-/Applications/LidGuard.app/Contents/MacOS/LidGuard --dry-run
-```
-Menü çubuğunda `🧪` ikonu görünür. Kameranın yanındaki ışık sensörünü parmağınızla ~2–3 saniye kapatıp klavyeye dokunmadan beklediğinizde bilgisayar uyumaz; bip sesi verir ve **Gelişmiş & Tanılama** altında tetiklenme zamanını yazar.
+| Mod | Komut | Ne Yapar? |
+| :--- | :--- | :--- |
+| **Birim Testleri** | `swift test` | 10 deterministik testi (kapak kapama, karanlık odada yazı yazma, uyku sonrası bekleme, dry-run, LaunchAgent, 5 dil) ~4 ms’de çalıştırır. |
+| **Canlı Sensör Ölçümü** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --probe` | Dahili ekran lux değerini + HID boşta süresini yazdırıp çıkar. |
+| **Canlı Dry-Run Modu** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --dry-run` | **`🧪`** ikonuyla başlar. Kameranın yanındaki sensörü ~2sn kapatınca **uyutmadan** bip sesi verir ve kaydeder. |
 
 ---
 
-## Sık Sorulanlar
+<details>
+<summary><b>Teknik Detaylar & SSS</b></summary>
 
-**Kapağı açınca ekran neden otomatik uyanmıyor?**  
-`pmset sleepnow` tam sistem uykusuna geçer (çantada pil tüketmemesi için). Hall sensörü arızalı olduğundan kapağı açtıktan sonra klavyeden herhangi bir tuşa veya Touch ID’ye basarak uyandırmanız gerekir.
+<br/>
 
-**Geliştirici:** Tugay Oktay Okay • **Lisans:** [MIT](LICENSE)
+- **Kapağı açınca ekran neden otomatik uyanmıyor?**  
+  `pmset sleepnow` çantada pil bitmemesi için tam sistem uykusuna geçer. Hall sensörü bozuk olduğundan kapağı açtıktan sonra herhangi bir tuşa veya Touch ID’ye basarak uyandırmanız gerekir.
+- **Uygulamayı başka klasöre taşırsam otomatik başlatma bozulur mu?**  
+  Hayır. LidGuard açılışta `~/Library/LaunchAgents/com.tugayoktayokay.lidguard.plist` içindeki uygulama yolunu otomatik günceller.
+- **Desteklenen Diller:** Otomatik (Sistem), English, Türkçe, Deutsch, Español, Français.
+
+</details>
+
+---
+
+<div align="center">
+  Swift & IOKit ile <b>Tugay Oktay Okay</b> tarafından geliştirildi · <a href="LICENSE">MIT Lisansı</a>
+</div>
