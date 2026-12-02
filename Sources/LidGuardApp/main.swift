@@ -12,8 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var pollTimer: Timer?
 
+    private var selectedLanguage: AppLanguage = .auto
     private var dryRunTriggerCount = 0
-    private var lastEventSummary = "Ready"
+    private var lastEventSummary = ""
     private let startInDryRun: Bool
 
     private enum Keys {
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         static let dryRun = "lidguard.dryRun"
         static let threshold = "lidguard.darkThreshold"
         static let edgeOnly = "lidguard.edgeTriggerOnly"
+        static let language = "lidguard.language"
     }
 
     init(startInDryRun: Bool) {
@@ -28,8 +30,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
     }
 
+    private func t(_ key: L10nKey) -> String {
+        L10n.t(key, lang: selectedLanguage)
+    }
+
+    private func tf(_ key: L10nKey, _ args: CVarArg...) -> String {
+        let template = L10n.t(key, lang: selectedLanguage)
+        return String(format: template, arguments: args)
+    }
+
+    private func formattedLight(_ raw: Int64?) -> String {
+        guard let raw else { return t(.unavailable) }
+        return LidSleepEngine.formatLux(raw)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let defaults = UserDefaults.standard
+        if let savedLang = defaults.string(forKey: Keys.language),
+           let parsed = AppLanguage(rawValue: savedLang) {
+            selectedLanguage = parsed
+        } else {
+            selectedLanguage = .auto
+        }
+
         let enabled = defaults.object(forKey: Keys.enabled) as? Bool ?? true
         let savedDryRun = defaults.object(forKey: Keys.dryRun) as? Bool ?? false
         let threshold = Int64(defaults.object(forKey: Keys.threshold) as? Int ?? 50_000)
@@ -45,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             edgeTriggerOnly: edgeOnly
         )
         engine = LidSleepEngine(config: config)
+        lastEventSummary = t(.stateReady)
 
         setupStatusItem()
         observeWakeEvents()
@@ -64,13 +88,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tooltip: String
         if !engine.config.enabled {
             symbolName = "pause.circle"
-            tooltip = "LidGuard: Paused"
+            tooltip = t(.tooltipPaused)
         } else if engine.config.dryRun {
             symbolName = "testtube.2"
-            tooltip = "LidGuard: Dry-Run Test Mode (Will NOT sleep)"
+            tooltip = t(.tooltipDryRun)
         } else {
             symbolName = "moon.zzz.fill"
-            tooltip = "LidGuard: Active"
+            tooltip = t(.tooltipActive)
         }
 
         if let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "LidGuard") {
@@ -80,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             button.title = engine.config.enabled ? (engine.config.dryRun ? "TEST" : "LG") : "OFF"
         }
-        button.toolTip = "\(tooltip) — \(LidSleepEngine.formatLux(engine.lastRawLight))"
+        button.toolTip = "\(tooltip) — \(formattedLight(engine.lastRawLight))"
     }
 
     private func rebuildMenu() {
@@ -88,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Toggle active
         let toggleItem = NSMenuItem(
-            title: engine.config.enabled ? "Status: Active (Click to Pause)" : "Status: Paused (Click to Resume)",
+            title: engine.config.enabled ? t(.statusActivePause) : t(.statusPausedResume),
             action: #selector(toggleEnabled),
             keyEquivalent: ""
         )
@@ -97,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Dry-Run toggle
         let dryRunItem = NSMenuItem(
-            title: "Dry-Run Test Mode (Never Sleeps)",
+            title: t(.dryRunToggle),
             action: #selector(toggleDryRun),
             keyEquivalent: ""
         )
@@ -109,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Live telemetry
         let lightItem = NSMenuItem(
-            title: "Ambient Light: \(LidSleepEngine.formatLux(engine.lastRawLight))",
+            title: tf(.ambientLightLabel, formattedLight(engine.lastRawLight)),
             action: nil,
             keyEquivalent: ""
         )
@@ -117,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(lightItem)
 
         let thresholdItem = NSMenuItem(
-            title: "Threshold: \(LidSleepEngine.formatLux(engine.config.darkThreshold))",
+            title: tf(.thresholdLabel, formattedLight(engine.config.darkThreshold)),
             action: nil,
             keyEquivalent: ""
         )
@@ -125,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(thresholdItem)
 
         let stateItem = NSMenuItem(
-            title: "State: \(lastEventSummary)",
+            title: tf(.stateLabel, lastEventSummary),
             action: nil,
             keyEquivalent: ""
         )
@@ -134,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if dryRunTriggerCount > 0 {
             let dryCountItem = NSMenuItem(
-                title: "Dry-Run Triggers: \(dryRunTriggerCount)",
+                title: tf(.dryRunTriggersLabel, dryRunTriggerCount),
                 action: nil,
                 keyEquivalent: ""
             )
@@ -146,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Dark room edge-trigger toggle
         let edgeItem = NSMenuItem(
-            title: "Dark Room Protection (Sudden Drop Only)",
+            title: t(.darkRoomProtection),
             action: #selector(toggleEdgeOnly),
             keyEquivalent: ""
         )
@@ -155,15 +179,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(edgeItem)
 
         // Sensitivity submenu
-        let sensitivityRoot = NSMenuItem(title: "Sensitivity Threshold", action: nil, keyEquivalent: "")
+        let sensitivityRoot = NSMenuItem(title: t(.sensitivityMenu), action: nil, keyEquivalent: "")
         let sensitivityMenu = NSMenu()
-        let presets: [(String, Int64)] = [
-            ("Pitch Black (10,000 — Fewest false triggers)", 10_000),
-            ("Normal (50,000 — Recommended)", 50_000),
-            ("Sensitive (100,000 — Bright rooms)", 100_000)
+        let presets: [(L10nKey, Int64)] = [
+            (.presetPitchBlack, 10_000),
+            (.presetNormal, 50_000),
+            (.presetSensitive, 100_000)
         ]
-        for (label, value) in presets {
-            let item = NSMenuItem(title: label, action: #selector(selectThreshold(_:)), keyEquivalent: "")
+        for (labelKey, value) in presets {
+            let item = NSMenuItem(title: t(labelKey), action: #selector(selectThreshold(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = NSNumber(value: value)
             item.state = (engine.config.darkThreshold == value) ? .on : .off
@@ -171,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         sensitivityMenu.addItem(.separator())
         let calibrateItem = NSMenuItem(
-            title: "Calibrate (+20% above current light)",
+            title: t(.calibrateFromCurrent),
             action: #selector(calibrateFromCurrent),
             keyEquivalent: ""
         )
@@ -180,9 +204,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sensitivityRoot.submenu = sensitivityMenu
         menu.addItem(sensitivityRoot)
 
+        // Language submenu
+        let langRoot = NSMenuItem(title: t(.languageMenu), action: nil, keyEquivalent: "")
+        let langMenu = NSMenu()
+        for langOption in AppLanguage.allCases {
+            let title = (langOption == .auto) ? t(.languageAuto) : langOption.nativeDisplayName
+            let item = NSMenuItem(title: title, action: #selector(selectLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = langOption.rawValue
+            item.state = (selectedLanguage == langOption) ? .on : .off
+            langMenu.addItem(item)
+        }
+        langRoot.submenu = langMenu
+        menu.addItem(langRoot)
+
         // Launch at login
         let loginItem = NSMenuItem(
-            title: "Launch at Login",
+            title: t(.launchAtLogin),
             action: #selector(toggleLaunchAtLogin),
             keyEquivalent: ""
         )
@@ -192,11 +230,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        let sleepNowItem = NSMenuItem(title: "Sleep Now", action: #selector(sleepNowAction), keyEquivalent: "")
+        let sleepNowItem = NSMenuItem(title: t(.sleepNow), action: #selector(sleepNowAction), keyEquivalent: "")
         sleepNowItem.target = self
         menu.addItem(sleepNowItem)
 
-        let quitItem = NSMenuItem(title: "Quit LidGuard", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: t(.quitApp), action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -219,7 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func handleSystemDidWake() {
         engine.notifySystemDidWake(now: Date().timeIntervalSince1970)
-        lastEventSummary = "Wake cooldown (\(Int(engine.config.wakeCooldownSeconds))s)"
+        lastEventSummary = tf(.stateWakeCooldown, Int(engine.config.wakeCooldownSeconds))
         updateUI()
     }
 
@@ -240,30 +278,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let outcome = engine.evaluate(rawLight: rawLight, idleSeconds: idle, now: now)
         switch outcome {
         case .disabled:
-            lastEventSummary = "Paused"
+            lastEventSummary = t(.statePaused)
         case .wakeCooldown(let remaining):
-            lastEventSummary = String(format: "Wake cooldown (%.0fs)", ceil(remaining))
+            lastEventSummary = tf(.stateWakeCooldown, Int(ceil(remaining)))
         case .sensorUnavailable:
-            lastEventSummary = "Ambient sensor unavailable"
+            lastEventSummary = t(.stateSensorUnavailable)
         case .bright:
-            lastEventSummary = "Lid open (monitoring)"
+            lastEventSummary = t(.stateLidOpen)
         case .ignoredAlreadyDark:
-            lastEventSummary = "Dark room (waiting for light)"
+            lastEventSummary = t(.stateDarkRoomWaiting)
         case .ignoredUserActive:
-            lastEventSummary = "Dark, user active (protected)"
+            lastEventSummary = t(.stateDarkUserActive)
         case .darkCounting(_, let hits, let required):
-            lastEventSummary = "Dark detected (\(hits)/\(required))"
+            lastEventSummary = tf(.stateDarkCounting, hits, required)
         case .triggeredDryRun(let raw):
             dryRunTriggerCount += 1
             let formatter = DateFormatter()
             formatter.dateFormat = "HH:mm:ss"
             let ts = formatter.string(from: Date())
-            lastEventSummary = "DRY-RUN sleep at \(ts)"
+            lastEventSummary = tf(.stateDryRunTriggered, ts)
             NSSound.beep()
             fputs("[LidGuard][DRY-RUN \(ts)] Would trigger sleep now (raw=\(raw))\n", stdout)
             fflush(stdout)
         case .triggeredSleep:
-            lastEventSummary = "Sleeping..."
+            lastEventSummary = t(.stateSleeping)
             sleepExecutor.sleepNow()
         }
 
@@ -297,12 +335,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateUI()
     }
 
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let lang = AppLanguage(rawValue: raw) else { return }
+        selectedLanguage = lang
+        UserDefaults.standard.set(lang.rawValue, forKey: Keys.language)
+        lastEventSummary = t(.stateReady)
+        updateUI()
+    }
+
     @objc private func calibrateFromCurrent() {
         guard let current = sensor.readMaxAmbientBrightness() else { return }
         let calibrated = max(5_000, Int64(Double(current) * 1.2) + 2_000)
         engine.config.darkThreshold = calibrated
         UserDefaults.standard.set(Int(calibrated), forKey: Keys.threshold)
-        lastEventSummary = "Calibrated to \(calibrated)"
+        lastEventSummary = tf(.stateCalibrated, calibrated)
         updateUI()
     }
 
@@ -315,7 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try launchAgent.install(appExecutablePath: execPath)
             }
         } catch {
-            lastEventSummary = "Login item error: \(error.localizedDescription)"
+            lastEventSummary = tf(.stateLoginError, error.localizedDescription)
         }
         updateUI()
     }
@@ -323,7 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func sleepNowAction() {
         if engine.config.dryRun {
             dryRunTriggerCount += 1
-            lastEventSummary = "DRY-RUN manual sleep"
+            lastEventSummary = t(.stateDryRunManual)
             NSSound.beep()
             updateUI()
         } else {

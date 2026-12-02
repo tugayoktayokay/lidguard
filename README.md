@@ -17,7 +17,7 @@ Existing shell-script workarounds spawn `ioreg -l | grep ...` every 0.4 seconds 
   1. **User Activity Guard (`CGEventSource`):** Never sleeps while you are actively using the keyboard or trackpad.
   2. **Dark Room Edge-Trigger Mode:** Only triggers when light *drops* from bright to dark (closing the lid), preventing unexpected sleep if you wake or use your Mac in an already dark room.
   3. **Wake Cooldown:** Automatically pauses for 10 seconds after waking from sleep to prevent sleep loops.
-- **Menu Bar Controls:** 1-click **Pause/Resume**, live lux readout, sensitivity presets, 1-click **Calibrate**, and **Launch at Login**.
+- **Menu Bar Controls:** 1-click **Pause/Resume**, live lux readout, sensitivity presets, 1-click **Calibrate**, **Launch at Login**, and live **Language** switcher (**Auto**, English, Türkçe, Deutsch, Español, Français).
 - **Isolated Dry-Run Test Mode:** Test the real ambient light sensor on any Mac **without actually sleeping the machine**.
 
 ---
