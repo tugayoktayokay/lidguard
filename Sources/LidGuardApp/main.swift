@@ -3,11 +3,12 @@ import Foundation
 import LidGuardCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let appVersion = "1.2.0"
+    private static let appVersion = "1.3.0"
     private static let githubURL = URL(string: "https://github.com/tugayoktayokay/lidguard")!
 
     private let sensor = IOKitAmbientSensor()
     private let idleReader = CoreGraphicsIdleReader()
+    private let displayDetector = CoreGraphicsDisplayDetector()
     private let sleepExecutor = SystemSleepExecutor()
     private let launchAgent = LaunchAgentManager()
 
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let advancedRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let dryRunItem = NSMenuItem(title: "", action: #selector(toggleDryRun), keyEquivalent: "")
     private let edgeItem = NSMenuItem(title: "", action: #selector(toggleEdgeOnly), keyEquivalent: "")
+    private let externalDisplayItem = NSMenuItem(title: "", action: #selector(toggleExternalDisplayProtection), keyEquivalent: "")
     private let thresholdItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let stateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let dryCountItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -41,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var selectedLanguage: AppLanguage = .auto
     private var dryRunTriggerCount = 0
+    private var isPausedByExternalDisplay = false
     private var lastEventSummary = ""
     private let startInDryRun: Bool
 
@@ -49,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         static let dryRun = "lidguard.dryRun"
         static let threshold = "lidguard.darkThreshold"
         static let edgeOnly = "lidguard.edgeTriggerOnly"
+        static let pauseOnExternalDisplay = "lidguard.pauseOnExternalDisplay"
         static let language = "lidguard.language"
     }
 
@@ -87,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let savedDryRun = defaults.object(forKey: Keys.dryRun) as? Bool ?? false
         let threshold = Int64(defaults.object(forKey: Keys.threshold) as? Int ?? 50_000)
         let edgeOnly = defaults.object(forKey: Keys.edgeOnly) as? Bool ?? true
+        let pauseOnExternal = defaults.object(forKey: Keys.pauseOnExternalDisplay) as? Bool ?? true
 
         let config = LidGuardConfig(
             enabled: enabled,
@@ -95,7 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             requiredDarkHits: 3,
             minIdleSeconds: 2.5,
             wakeCooldownSeconds: 10.0,
-            edgeTriggerOnly: edgeOnly
+            edgeTriggerOnly: edgeOnly,
+            pauseOnExternalDisplay: pauseOnExternal
         )
         engine = LidSleepEngine(config: config)
         lastEventSummary = t(.stateReady)
@@ -155,6 +161,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         edgeItem.target = self
         advancedMenu.addItem(edgeItem)
 
+        externalDisplayItem.target = self
+        advancedMenu.addItem(externalDisplayItem)
+
         advancedMenu.addItem(.separator())
 
         thresholdItem.isEnabled = false
@@ -205,6 +214,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !engine.config.enabled {
             symbolName = "pause.circle"
             tooltip = t(.tooltipPaused)
+        } else if isPausedByExternalDisplay {
+            symbolName = "display"
+            tooltip = t(.tooltipExternalDisplay)
         } else if engine.config.dryRun {
             symbolName = "testtube.2"
             tooltip = t(.tooltipDryRun)
@@ -242,6 +254,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dryRunItem.state = engine.config.dryRun ? .on : .off
         edgeItem.title = t(.darkRoomProtection)
         edgeItem.state = engine.config.edgeTriggerOnly ? .on : .off
+        externalDisplayItem.title = t(.externalDisplayProtection)
+        externalDisplayItem.state = engine.config.pauseOnExternalDisplay ? .on : .off
         thresholdItem.title = tf(.thresholdLabel, formattedLight(engine.config.darkThreshold))
         stateItem.title = tf(.stateLabel, lastEventSummary)
         dryCountItem.isHidden = (dryRunTriggerCount == 0)
@@ -290,12 +304,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func tick() {
         let rawLight = sensor.readMaxAmbientBrightness()
         let idle = idleReader.currentIdleSeconds()
+        let externalConnected = displayDetector.hasExternalDisplayConnected()
         let now = Date().timeIntervalSince1970
 
-        let outcome = engine.evaluate(rawLight: rawLight, idleSeconds: idle, now: now)
+        let outcome = engine.evaluate(
+            rawLight: rawLight,
+            idleSeconds: idle,
+            now: now,
+            externalDisplayConnected: externalConnected
+        )
+        isPausedByExternalDisplay = (outcome == .pausedExternalDisplay)
+
         switch outcome {
         case .disabled:
             lastEventSummary = t(.statePaused)
+        case .pausedExternalDisplay:
+            lastEventSummary = t(.stateExternalDisplayPaused)
         case .wakeCooldown(let remaining):
             lastEventSummary = tf(.stateWakeCooldown, Int(ceil(remaining)))
         case .sensorUnavailable:
@@ -343,6 +367,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.config.edgeTriggerOnly.toggle()
         UserDefaults.standard.set(engine.config.edgeTriggerOnly, forKey: Keys.edgeOnly)
         updateUI()
+    }
+
+    @objc private func toggleExternalDisplayProtection() {
+        engine.config.pauseOnExternalDisplay.toggle()
+        engine.resetCounters()
+        UserDefaults.standard.set(engine.config.pauseOnExternalDisplay, forKey: Keys.pauseOnExternalDisplay)
+        tick()
     }
 
     @objc private func selectThreshold(_ sender: NSMenuItem) {
@@ -437,9 +468,11 @@ if args.contains("--help") || args.contains("-h") {
 if args.contains("--probe") {
     let sensor = IOKitAmbientSensor()
     let idle = CoreGraphicsIdleReader()
+    let display = CoreGraphicsDisplayDetector()
     let raw = sensor.readMaxAmbientBrightness()
     print("AmbientBrightness: \(LidSleepEngine.formatLux(raw))")
     print(String(format: "HIDIdleSeconds: %.2fs", idle.currentIdleSeconds()))
+    print("ExternalDisplayConnected: \(display.hasExternalDisplayConnected())")
     exit(raw != nil ? 0 : 1)
 }
 

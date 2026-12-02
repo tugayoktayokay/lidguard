@@ -85,4 +85,36 @@ final class LidSleepEngineTests: XCTestCase {
         XCTAssertEqual(engine.evaluate(rawLight: 90_000, idleSeconds: 6.0, now: 4), .bright(rawValue: 90_000))
         XCTAssertEqual(engine.darkHits, 0)
     }
+
+    func testExternalDisplayPausesSleepInClamshellMode() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 2,
+            minIdleSeconds: 2.0,
+            pauseOnExternalDisplay: true
+        ))
+
+        _ = engine.evaluate(rawLight: 120_000, idleSeconds: 0.0, now: 10, externalDisplayConnected: false)
+
+        // External display plugged in and lid closed (0 lux, idle for 30s) -> stays awake
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 30.0, now: 40, externalDisplayConnected: true), .pausedExternalDisplay)
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 60.0, now: 70, externalDisplayConnected: true), .pausedExternalDisplay)
+        XCTAssertEqual(engine.darkHits, 0)
+
+        // External display unplugged while lid is still closed -> resumes and triggers sleep
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 61.0, now: 71, externalDisplayConnected: false), .darkCounting(rawValue: 0, hits: 1, required: 2))
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 62.0, now: 72, externalDisplayConnected: false), .triggeredSleep(rawValue: 0))
+    }
+
+    func testExternalDisplayProtectionCanBeDisabled() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 1,
+            minIdleSeconds: 2.0,
+            pauseOnExternalDisplay: false
+        ))
+
+        _ = engine.evaluate(rawLight: 120_000, idleSeconds: 0.0, now: 10, externalDisplayConnected: true)
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 15, externalDisplayConnected: true), .triggeredSleep(rawValue: 0))
+    }
 }

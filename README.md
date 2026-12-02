@@ -53,8 +53,8 @@ On **M1 MacBook Air (A2337)**, Apple included neither a hinge **Lid Angle Sensor
 ### Highlights
 
 - **Native IOKit Sensor Reader:** Reads `AmbientBrightness` directly from the built-in display pipe (`IOMFBSupports2DBL`) with zero subprocesses and near-zero CPU/battery usage.
-- **External Display Safe:** Ignores external/unused display pipes so closing your lid always registers true `0.00 lux` darkness.
-- **3-Layer False-Trigger Protection:** Combines keyboard/trackpad idle guard (`≥ 2.5s`), dark-room edge-trigger detection, and a 10-second post-wake cooldown.
+- **Clamshell / External Monitor Safe:** Automatically pauses sleep while an external display is connected (`CGDisplayIsBuiltin == 0`) and resumes the moment you unplug it, while always reading true `0.00 lux` from the built-in display pipe.
+- **4-Layer False-Trigger Protection:** Combines external display pause, keyboard/trackpad idle guard (`≥ 2.5s`), dark-room edge-trigger detection, and a 10-second post-wake cooldown.
 - **Clean Menu Bar UX:** Live lux readout, 1-click Pause/Resume, 1-click Calibration, isolated Dry-Run Test Mode, Launch at Login, and 5 languages (**Auto**, English, Türkçe, Deutsch, Español, Français).
 
 ---
@@ -65,7 +65,7 @@ On **M1 MacBook Air (A2337)**, Apple included neither a hinge **Lid Angle Sensor
 flowchart LR
     A["Built-in Display Pipe<br/>IOKit AmbientBrightness"] --> B{"Below<br/>Threshold?"}
     B -- No --> C["Reset Counter<br/>Mark Room Bright"]
-    B -- Yes --> D{"3-Layer Guard<br/>• Edge-Trigger OK?<br/>• Idle ≥ 2.5s?<br/>• Wake Cooldown OK?"}
+    B -- Yes --> D{"4-Layer Guard<br/>• No External Display?<br/>• Edge-Trigger OK?<br/>• Idle ≥ 2.5s?<br/>• Wake Cooldown OK?"}
     D -- Blocked --> E["Stay Awake<br/>(No False Sleep)"]
     D -- Passed --> F{"3 Consecutive<br/>Hits (~1.8s)?"}
     F -- Yes --> G["Dry-Run: Beep + Log<br/>Normal: pmset sleepnow"]
@@ -99,7 +99,7 @@ LidGuard ships with **3 layers of isolated testing** so you can verify every rul
 
 | Mode | Command | What It Does |
 | :--- | :--- | :--- |
-| **Unit Tests** | `swift test` | Runs 10 deterministic tests (normal lid close, dark-room typing, wake cooldown, dry-run, LaunchAgent sync, all 5 languages) in ~4 ms. |
+| **Unit Tests** | `swift test` | Runs 12 deterministic tests (normal lid close, clamshell/external monitor pause, dark-room typing, wake cooldown, dry-run, LaunchAgent sync, all 5 languages) in ~4 ms. |
 | **Live Sensor Probe** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --probe` | Prints current built-in lux reading + HID idle seconds and exits immediately. |
 | **Live Dry-Run Mode** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --dry-run` | Launches with **`🧪`** icon. Cover the sensor next to the camera for ~2s — plays a beep and logs the trigger **without sleeping**. |
 

@@ -8,6 +8,7 @@ public struct LidGuardConfig: Equatable {
     public var minIdleSeconds: TimeInterval
     public var wakeCooldownSeconds: TimeInterval
     public var edgeTriggerOnly: Bool
+    public var pauseOnExternalDisplay: Bool
 
     public init(
         enabled: Bool = true,
@@ -16,7 +17,8 @@ public struct LidGuardConfig: Equatable {
         requiredDarkHits: Int = 3,
         minIdleSeconds: TimeInterval = 2.5,
         wakeCooldownSeconds: TimeInterval = 10.0,
-        edgeTriggerOnly: Bool = true
+        edgeTriggerOnly: Bool = true,
+        pauseOnExternalDisplay: Bool = true
     ) {
         self.enabled = enabled
         self.dryRun = dryRun
@@ -25,11 +27,13 @@ public struct LidGuardConfig: Equatable {
         self.minIdleSeconds = minIdleSeconds
         self.wakeCooldownSeconds = wakeCooldownSeconds
         self.edgeTriggerOnly = edgeTriggerOnly
+        self.pauseOnExternalDisplay = pauseOnExternalDisplay
     }
 }
 
 public enum TickOutcome: Equatable {
     case disabled
+    case pausedExternalDisplay
     case wakeCooldown(remainingSeconds: TimeInterval)
     case sensorUnavailable
     case bright(rawValue: Int64)
@@ -69,7 +73,8 @@ public final class LidSleepEngine {
     public func evaluate(
         rawLight: Int64?,
         idleSeconds: TimeInterval,
-        now: TimeInterval
+        now: TimeInterval,
+        externalDisplayConnected: Bool = false
     ) -> TickOutcome {
         if let rawLight {
             lastRawLight = rawLight
@@ -78,6 +83,11 @@ public final class LidSleepEngine {
         guard config.enabled else {
             darkHits = 0
             return .disabled
+        }
+
+        if config.pauseOnExternalDisplay && externalDisplayConnected {
+            darkHits = 0
+            return .pausedExternalDisplay
         }
 
         if now < wakeCooldownUntil {

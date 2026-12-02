@@ -44,6 +44,7 @@ public enum L10nKey: CaseIterable {
     case tooltipActive
     case tooltipPaused
     case tooltipDryRun
+    case tooltipExternalDisplay
     case statusActivePause
     case statusPausedResume
     case dryRunToggle
@@ -52,6 +53,7 @@ public enum L10nKey: CaseIterable {
     case stateLabel
     case dryRunTriggersLabel
     case darkRoomProtection
+    case externalDisplayProtection
     case sensitivityMenu
     case advancedMenu
     case presetPitchBlack
@@ -70,6 +72,7 @@ public enum L10nKey: CaseIterable {
     case quitApp
     case stateReady
     case statePaused
+    case stateExternalDisplayPaused
     case stateWakeCooldown
     case stateSensorUnavailable
     case stateLidOpen
@@ -105,6 +108,7 @@ public enum L10n {
         .tooltipActive: "LidGuard: Active",
         .tooltipPaused: "LidGuard: Paused",
         .tooltipDryRun: "LidGuard: Dry-Run Test Mode (Will NOT sleep)",
+        .tooltipExternalDisplay: "LidGuard: External Display Connected (Paused)",
         .statusActivePause: "Status: Active (Click to Pause)",
         .statusPausedResume: "Status: Paused (Click to Resume)",
         .dryRunToggle: "Dry-Run Test Mode (Never Sleeps)",
@@ -113,6 +117,7 @@ public enum L10n {
         .stateLabel: "State: %@",
         .dryRunTriggersLabel: "Dry-Run Triggers: %d",
         .darkRoomProtection: "Dark Room Protection (Sudden Drop Only)",
+        .externalDisplayProtection: "Pause When External Display Connected",
         .sensitivityMenu: "Sensitivity",
         .advancedMenu: "Advanced & Diagnostics",
         .presetPitchBlack: "Pitch Black (10,000 — Fewest false triggers)",
@@ -131,6 +136,7 @@ public enum L10n {
         .quitApp: "Quit LidGuard",
         .stateReady: "Ready",
         .statePaused: "Paused",
+        .stateExternalDisplayPaused: "External display connected (paused)",
         .stateWakeCooldown: "Wake cooldown (%ds)",
         .stateSensorUnavailable: "Ambient sensor unavailable",
         .stateLidOpen: "Lid open (monitoring)",
@@ -149,6 +155,7 @@ public enum L10n {
         .tooltipActive: "LidGuard: Aktif",
         .tooltipPaused: "LidGuard: Duraklatıldı",
         .tooltipDryRun: "LidGuard: Test Modu (Uyutmaz)",
+        .tooltipExternalDisplay: "LidGuard: Harici Ekran Bağlı (Duraklatıldı)",
         .statusActivePause: "Durum: Aktif (Duraklat)",
         .statusPausedResume: "Durum: Duraklatıldı (Başlat)",
         .dryRunToggle: "Test Modu — Dry-Run (Asla Uyutmaz)",
@@ -157,6 +164,7 @@ public enum L10n {
         .stateLabel: "Durum: %@",
         .dryRunTriggersLabel: "Test Tetikleme Sayısı: %d",
         .darkRoomProtection: "Karanlık Oda Koruması (Sadece Ani Düşüş)",
+        .externalDisplayProtection: "Harici Ekran Bağlıyken Duraklat (Clamshell)",
         .sensitivityMenu: "Hassasiyet",
         .advancedMenu: "Gelişmiş & Tanılama",
         .presetPitchBlack: "Zifiri Karanlık (10.000 — En az yanlış tetikleme)",
@@ -175,6 +183,7 @@ public enum L10n {
         .quitApp: "LidGuard'dan Çık",
         .stateReady: "Hazır",
         .statePaused: "Duraklatıldı",
+        .stateExternalDisplayPaused: "Harici ekran bağlı (duraklatıldı)",
         .stateWakeCooldown: "Uyanma beklemesi (%d sn)",
         .stateSensorUnavailable: "Işık sensörü okunamıyor",
         .stateLidOpen: "Kapak açık (izleniyor)",
@@ -193,6 +202,7 @@ public enum L10n {
         .tooltipActive: "LidGuard: Aktiv",
         .tooltipPaused: "LidGuard: Pausiert",
         .tooltipDryRun: "LidGuard: Testmodus (Kein Ruhezustand)",
+        .tooltipExternalDisplay: "LidGuard: Externes Display verbunden (Pausiert)",
         .statusActivePause: "Status: Aktiv (Pausieren)",
         .statusPausedResume: "Status: Pausiert (Fortsetzen)",
         .dryRunToggle: "Testmodus — Dry-Run (Kein Ruhezustand)",
@@ -201,6 +211,7 @@ public enum L10n {
         .stateLabel: "Zustand: %@",
         .dryRunTriggersLabel: "Test-Auslösungen: %d",
         .darkRoomProtection: "Dunkelraum-Schutz (Nur plötzlicher Abfall)",
+        .externalDisplayProtection: "Bei externem Display pausieren (Clamshell)",
         .sensitivityMenu: "Empfindlichkeit",
         .advancedMenu: "Erweitert & Diagnose",
         .presetPitchBlack: "Stockdunkel (10.000 — Wenigste Fehlauslösungen)",
@@ -219,6 +230,7 @@ public enum L10n {
         .quitApp: "LidGuard beenden",
         .stateReady: "Bereit",
         .statePaused: "Pausiert",
+        .stateExternalDisplayPaused: "Externes Display verbunden (pausiert)",
         .stateWakeCooldown: "Aufwach-Pause (%ds)",
         .stateSensorUnavailable: "Lichtsensor nicht verfügbar",
         .stateLidOpen: "Deckel offen (überwacht)",
@@ -237,6 +249,7 @@ public enum L10n {
         .tooltipActive: "LidGuard: Activo",
         .tooltipPaused: "LidGuard: En pausa",
         .tooltipDryRun: "LidGuard: Modo Prueba (No suspenderá)",
+        .tooltipExternalDisplay: "LidGuard: Pantalla externa conectada (En pausa)",
         .statusActivePause: "Estado: Activo (Pausar)",
         .statusPausedResume: "Estado: En pausa (Reanudar)",
         .dryRunToggle: "Modo Prueba — Dry-Run (Nunca suspende)",
@@ -245,6 +258,7 @@ public enum L10n {
         .stateLabel: "Estado: %@",
         .dryRunTriggersLabel: "Disparos de prueba: %d",
         .darkRoomProtection: "Protección cuarto oscuro (Solo caída brusca)",
+        .externalDisplayProtection: "Pausar con pantalla externa (Clamshell)",
         .sensitivityMenu: "Sensibilidad",
         .advancedMenu: "Avanzado y diagnóstico",
         .presetPitchBlack: "Oscuridad total (10.000 — Menos falsos positivos)",
@@ -263,6 +277,7 @@ public enum L10n {
         .quitApp: "Salir de LidGuard",
         .stateReady: "Listo",
         .statePaused: "En pausa",
+        .stateExternalDisplayPaused: "Pantalla externa conectada (en pausa)",
         .stateWakeCooldown: "Espera tras despertar (%ds)",
         .stateSensorUnavailable: "Sensor de luz no disponible",
         .stateLidOpen: "Tapa abierta (monitoreando)",
@@ -281,6 +296,7 @@ public enum L10n {
         .tooltipActive: "LidGuard : Actif",
         .tooltipPaused: "LidGuard : En pause",
         .tooltipDryRun: "LidGuard : Mode Test (Pas de veille)",
+        .tooltipExternalDisplay: "LidGuard : Écran externe connecté (En pause)",
         .statusActivePause: "Statut : Actif (Mettre en pause)",
         .statusPausedResume: "Statut : En pause (Reprendre)",
         .dryRunToggle: "Mode Test — Dry-Run (Jamais de veille)",
@@ -289,6 +305,7 @@ public enum L10n {
         .stateLabel: "État : %@",
         .dryRunTriggersLabel: "Déclenchements test : %d",
         .darkRoomProtection: "Protection pièce sombre (Chute brusque uniquement)",
+        .externalDisplayProtection: "Mettre en pause avec écran externe (Clamshell)",
         .sensitivityMenu: "Sensibilité",
         .advancedMenu: "Avancé et diagnostic",
         .presetPitchBlack: "Noir total (10 000 — Moins de faux positifs)",
@@ -307,6 +324,7 @@ public enum L10n {
         .quitApp: "Quitter LidGuard",
         .stateReady: "Prêt",
         .statePaused: "En pause",
+        .stateExternalDisplayPaused: "Écran externe connecté (en pause)",
         .stateWakeCooldown: "Délai après réveil (%ds)",
         .stateSensorUnavailable: "Capteur de lumière indisponible",
         .stateLidOpen: "Capot ouvert (surveillance)",

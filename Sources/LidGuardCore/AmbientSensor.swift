@@ -15,6 +15,28 @@ public protocol SleepExecuting {
     func sleepNow() -> Bool
 }
 
+public protocol ExternalDisplayDetecting {
+    func hasExternalDisplayConnected() -> Bool
+}
+
+/// Detects whether any non-built-in (external) display is currently online.
+/// Protects clamshell / external monitor workflows from unwanted sleep.
+public final class CoreGraphicsDisplayDetector: ExternalDisplayDetecting {
+    public init() {}
+
+    public func hasExternalDisplayConnected() -> Bool {
+        var displayCount: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &displayCount) == .success, displayCount > 0 else {
+            return false
+        }
+        var displays = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
+        guard CGGetOnlineDisplayList(displayCount, &displays, &displayCount) == .success else {
+            return false
+        }
+        return displays.prefix(Int(displayCount)).contains { CGDisplayIsBuiltin($0) == 0 }
+    }
+}
+
 /// Native IOKit reader for Apple Silicon (M1/M2/M3/M4+) ambient light sensor.
 /// Queries the built-in display's IOMobileFramebuffer directly (ignoring external/unused
 /// display pipes that report a hardcoded 65536 dummy value) with zero subprocesses.

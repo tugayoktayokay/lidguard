@@ -53,8 +53,8 @@ MacBook’un Hall (mıknatıs) sensörü bozulduğunda — veya değişen ekrand
 ### Öne Çıkan Özellikler
 
 - **Native IOKit Sensör Okuma:** `AmbientBrightness` değerini alt süreç açmadan doğrudan dahili ekran borusundan (`IOMFBSupports2DBL`) okur; CPU ve pil tüketimi sıfıra yakındır.
-- **Harici Monitör Uyumlu:** Harici/boş ekran borularını filtreler, kapak kapandığında gerçek `0.00 lux` değerini yakalar.
-- **3 Katmanlı Yanlış Tetikleme Koruması:** Klavye/trackpad aktivite kilidi (`≥ 2.5sn`), karanlık oda ani-düşüş filtresi ve uyku sonrası 10 saniye bekleme.
+- **Clamshell / Harici Monitör Uyumlu:** Harici ekran bağlıyken (`CGDisplayIsBuiltin == 0`) uyutmayı otomatik duraklatır ve monitörü çıkardığınız anda tekrar devreye alır; ayrıca harici/boş ekran borularını filtreleyerek gerçek `0.00 lux` değerini yakalar.
+- **4 Katmanlı Yanlış Tetikleme Koruması:** Harici ekran duraklatması, klavye/trackpad aktivite kilidi (`≥ 2.5sn`), karanlık oda ani-düşüş filtresi ve uyku sonrası 10 saniye bekleme.
 - **Sade Menü Çubuğu Deneyimi:** Canlı lux göstergesi, tek tıkla Duraklat/Başlat, tek tıkla Kalibrasyon, izole Dry-Run Test Modu, Oturum Açılışında Başlat ve 5 dil (**Otomatik**, English, Türkçe, Deutsch, Español, Français).
 
 ---
@@ -65,7 +65,7 @@ MacBook’un Hall (mıknatıs) sensörü bozulduğunda — veya değişen ekrand
 flowchart LR
     A["Dahili Ekran Borusu<br/>IOKit AmbientBrightness"] --> B{"Eşik<br/>Altında mı?"}
     B -- Hayır --> C["Sayacı Sıfırla<br/>Ortam Aydınlık"]
-    B -- Evet --> D{"3 Katmanlı Koruma<br/>• Ani Düşüş mü?<br/>• Boşta ≥ 2.5sn?<br/>• Uyku Beklemesi OK?"}
+    B -- Evet --> D{"4 Katmanlı Koruma<br/>• Harici Ekran Yok mu?<br/>• Ani Düşüş mü?<br/>• Boşta ≥ 2.5sn?<br/>• Uyku Beklemesi OK?"}
     D -- Engellendi --> E["Uyanık Kal<br/>(Yanlış Uyku Yok)"]
     D -- Geçti --> F{"3 Ardışık<br/>Ölçüm (~1.8sn)?"}
     F -- Evet --> G["Dry-Run: Bip + Kayıt<br/>Normal: pmset sleepnow"]
@@ -97,7 +97,7 @@ open dist/LidGuard.app
 
 | Mod | Komut | Ne Yapar? |
 | :--- | :--- | :--- |
-| **Birim Testleri** | `swift test` | 10 deterministik testi (kapak kapama, karanlık odada yazı yazma, uyku sonrası bekleme, dry-run, LaunchAgent, 5 dil) ~4 ms’de çalıştırır. |
+| **Birim Testleri** | `swift test` | 12 deterministik testi (kapak kapama, clamshell/harici ekran koruması, karanlık odada yazı yazma, uyku sonrası bekleme, dry-run, LaunchAgent, 5 dil) ~4 ms’de çalıştırır. |
 | **Canlı Sensör Ölçümü** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --probe` | Dahili ekran lux değerini + HID boşta süresini yazdırıp çıkar. |
 | **Canlı Dry-Run Modu** | `/Applications/LidGuard.app/Contents/MacOS/LidGuard --dry-run` | **`🧪`** ikonuyla başlar. Kameranın yanındaki sensörü ~2sn kapatınca **uyutmadan** bip sesi verir ve kaydeder. |
 
