@@ -3,21 +3,28 @@ import Foundation
 import LidGuardCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let appVersion = "1.3.0"
+    private static let appVersion: String = {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4.0"
+    }()
     private static let githubURL = URL(string: "https://github.com/tugayoktayokay/lidguard")!
+    private static let updateCheckIntervalSeconds: TimeInterval = 24 * 60 * 60
 
     private let sensor = IOKitAmbientSensor()
     private let idleReader = CoreGraphicsIdleReader()
     private let displayDetector = CoreGraphicsDisplayDetector()
     private let sleepExecutor = SystemSleepExecutor()
     private let launchAgent = LaunchAgentManager()
+    private let updateChecker = UpdateChecker()
 
     private var engine: LidSleepEngine!
     private var statusItem: NSStatusItem!
     private var pollTimer: Timer?
+    private var updateTimer: Timer?
 
     // Persistent menu items so titles & states update LIVE even while the menu is open
     private let menu = NSMenu()
+    private let updateAvailableItem = NSMenuItem(title: "", action: #selector(showAvailableUpdate), keyEquivalent: "")
+    private let updateSeparator = NSMenuItem.separator()
     private let toggleItem = NSMenuItem(title: "", action: #selector(toggleEnabled), keyEquivalent: "")
     private let lightItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
@@ -28,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let dryRunItem = NSMenuItem(title: "", action: #selector(toggleDryRun), keyEquivalent: "")
     private let edgeItem = NSMenuItem(title: "", action: #selector(toggleEdgeOnly), keyEquivalent: "")
     private let externalDisplayItem = NSMenuItem(title: "", action: #selector(toggleExternalDisplayProtection), keyEquivalent: "")
+    private let autoUpdateItem = NSMenuItem(title: "", action: #selector(toggleAutoCheckUpdates), keyEquivalent: "")
     private let thresholdItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let stateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let dryCountItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -35,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let langRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
     private let sleepNowItem = NSMenuItem(title: "", action: #selector(sleepNowAction), keyEquivalent: "")
+    private let checkUpdatesItem = NSMenuItem(title: "", action: #selector(checkForUpdatesAction), keyEquivalent: "")
     private let aboutItem = NSMenuItem(title: "", action: #selector(showAbout), keyEquivalent: "")
     private let quitItem = NSMenuItem(title: "", action: #selector(quitApp), keyEquivalent: "q")
 
@@ -44,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var selectedLanguage: AppLanguage = .auto
     private var dryRunTriggerCount = 0
     private var isPausedByExternalDisplay = false
+    private var autoCheckUpdates = true
+    private var availableUpdate: ReleaseInfo?
+    private var isInstallingUpdate = false
     private var lastEventSummary = ""
     private let startInDryRun: Bool
 
@@ -53,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         static let threshold = "lidguard.darkThreshold"
         static let edgeOnly = "lidguard.edgeTriggerOnly"
         static let pauseOnExternalDisplay = "lidguard.pauseOnExternalDisplay"
+        static let autoCheckUpdates = "lidguard.autoCheckUpdates"
         static let language = "lidguard.language"
     }
 
@@ -92,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let threshold = Int64(defaults.object(forKey: Keys.threshold) as? Int ?? 50_000)
         let edgeOnly = defaults.object(forKey: Keys.edgeOnly) as? Bool ?? true
         let pauseOnExternal = defaults.object(forKey: Keys.pauseOnExternalDisplay) as? Bool ?? true
+        autoCheckUpdates = defaults.object(forKey: Keys.autoCheckUpdates) as? Bool ?? true
 
         let config = LidGuardConfig(
             enabled: enabled,
@@ -110,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeWakeEvents()
         tick()
         startPolling()
+        startUpdateScheduler()
     }
 
     private func setupStatusItem() {
@@ -121,6 +136,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildMenuOnce() {
         menu.autoenablesItems = false
+
+        // Update banner (hidden unless a newer GitHub release is detected)
+        updateAvailableItem.target = self
+        updateAvailableItem.isHidden = true
+        updateSeparator.isHidden = true
+        menu.addItem(updateAvailableItem)
+        menu.addItem(updateSeparator)
 
         // Top-level: clean and focused
         toggleItem.target = self
@@ -164,6 +186,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         externalDisplayItem.target = self
         advancedMenu.addItem(externalDisplayItem)
 
+        autoUpdateItem.target = self
+        advancedMenu.addItem(autoUpdateItem)
+
         advancedMenu.addItem(.separator())
 
         thresholdItem.isEnabled = false
@@ -199,6 +224,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         sleepNowItem.target = self
         menu.addItem(sleepNowItem)
+
+        checkUpdatesItem.target = self
+        menu.addItem(checkUpdatesItem)
 
         aboutItem.target = self
         menu.addItem(aboutItem)
@@ -239,6 +267,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateUI() {
         updateStatusIcon()
 
+        if let release = availableUpdate {
+            updateAvailableItem.isHidden = false
+            updateSeparator.isHidden = false
+            updateAvailableItem.title = isInstallingUpdate
+                ? t(.updateInstalling)
+                : tf(.updateAvailableMenu, release.version)
+            updateAvailableItem.isEnabled = !isInstallingUpdate
+        } else {
+            updateAvailableItem.isHidden = true
+            updateSeparator.isHidden = true
+        }
+
         toggleItem.title = engine.config.enabled ? t(.statusActivePause) : t(.statusPausedResume)
         lightItem.title = tf(.ambientLightLabel, formattedLight(engine.lastRawLight))
 
@@ -256,6 +296,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         edgeItem.state = engine.config.edgeTriggerOnly ? .on : .off
         externalDisplayItem.title = t(.externalDisplayProtection)
         externalDisplayItem.state = engine.config.pauseOnExternalDisplay ? .on : .off
+        autoUpdateItem.title = t(.autoCheckUpdates)
+        autoUpdateItem.state = autoCheckUpdates ? .on : .off
         thresholdItem.title = tf(.thresholdLabel, formattedLight(engine.config.darkThreshold))
         stateItem.title = tf(.stateLabel, lastEventSummary)
         dryCountItem.isHidden = (dryRunTriggerCount == 0)
@@ -273,6 +315,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loginItem.state = launchAgent.isInstalled ? .on : .off
 
         sleepNowItem.title = t(.sleepNow)
+        checkUpdatesItem.title = isInstallingUpdate ? t(.updateInstalling) : t(.checkForUpdates)
+        checkUpdatesItem.isEnabled = !isInstallingUpdate
         aboutItem.title = t(.aboutMenu)
         quitItem.title = t(.quitApp)
     }
@@ -299,6 +343,134 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let pollTimer {
             RunLoop.main.add(pollTimer, forMode: .common)
         }
+    }
+
+    private func startUpdateScheduler() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
+            guard let self, self.autoCheckUpdates else { return }
+            self.performUpdateCheck(userInitiated: false)
+        }
+
+        updateTimer = Timer(timeInterval: Self.updateCheckIntervalSeconds, repeats: true) { [weak self] _ in
+            guard let self, self.autoCheckUpdates else { return }
+            self.performUpdateCheck(userInitiated: false)
+        }
+        if let updateTimer {
+            RunLoop.main.add(updateTimer, forMode: .common)
+        }
+    }
+
+    private func performUpdateCheck(userInitiated: Bool) {
+        updateChecker.checkForUpdates(currentVersion: Self.appVersion) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                switch result {
+                case .updateAvailable(let release):
+                    self.availableUpdate = release
+                    self.updateUI()
+                    if userInitiated {
+                        self.promptUpdate(release)
+                    }
+                case .upToDate(let current):
+                    self.availableUpdate = nil
+                    self.updateUI()
+                    if userInitiated {
+                        self.showAlert(
+                            title: self.t(.updateUpToDateTitle),
+                            body: self.tf(.updateUpToDateBody, current)
+                        )
+                    }
+                case .failed(let message):
+                    if userInitiated {
+                        self.showAlert(
+                            title: self.t(.updateFailedTitle),
+                            body: message
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func promptUpdate(_ release: ReleaseInfo) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = tf(.updateAvailableTitle, release.version)
+
+        var body = tf(.updateAvailableBody, Self.appVersion, release.version)
+        let notes = release.releaseNotes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !notes.isEmpty {
+            let preview = notes.count > 500 ? String(notes.prefix(500)) + "…" : notes
+            body += "\n\n" + preview
+        }
+        alert.informativeText = body
+
+        if let icon = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "Update") {
+            alert.icon = icon
+        }
+
+        let canSelfUpdate = release.zipDownloadURL != nil && Bundle.main.bundleURL.pathExtension == "app"
+        if canSelfUpdate {
+            alert.addButton(withTitle: t(.updateInstallButton))
+            alert.addButton(withTitle: t(.updateOpenReleaseButton))
+            alert.addButton(withTitle: t(.updateLaterButton))
+        } else {
+            alert.addButton(withTitle: t(.updateOpenReleaseButton))
+            alert.addButton(withTitle: t(.updateLaterButton))
+        }
+
+        let response = alert.runModal()
+        if canSelfUpdate {
+            if response == .alertFirstButtonReturn {
+                installUpdate(release)
+            } else if response == .alertSecondButtonReturn {
+                NSWorkspace.shared.open(release.htmlURL)
+            }
+        } else if response == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(release.htmlURL)
+        }
+    }
+
+    private func installUpdate(_ release: ReleaseInfo) {
+        isInstallingUpdate = true
+        updateUI()
+
+        updateChecker.downloadAndInstall(
+            release: release,
+            currentAppURL: Bundle.main.bundleURL
+        ) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                switch result {
+                case .success:
+                    NSApplication.shared.terminate(nil)
+                case .failure(let error):
+                    self.isInstallingUpdate = false
+                    self.updateUI()
+                    NSApp.activate(ignoringOtherApps: true)
+                    let alert = NSAlert()
+                    alert.alertStyle = .warning
+                    alert.messageText = self.t(.updateFailedTitle)
+                    alert.informativeText = error.localizedDescription
+                    alert.addButton(withTitle: self.t(.updateOpenReleaseButton))
+                    alert.addButton(withTitle: self.t(.aboutClose))
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        NSWorkspace.shared.open(release.htmlURL)
+                    }
+                }
+            }
+        }
+    }
+
+    private func showAlert(title: String, body: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = title
+        alert.informativeText = body
+        alert.addButton(withTitle: t(.aboutClose))
+        alert.runModal()
     }
 
     private func tick() {
@@ -374,6 +546,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.resetCounters()
         UserDefaults.standard.set(engine.config.pauseOnExternalDisplay, forKey: Keys.pauseOnExternalDisplay)
         tick()
+    }
+
+    @objc private func toggleAutoCheckUpdates() {
+        autoCheckUpdates.toggle()
+        UserDefaults.standard.set(autoCheckUpdates, forKey: Keys.autoCheckUpdates)
+        updateUI()
+    }
+
+    @objc private func showAvailableUpdate() {
+        guard let release = availableUpdate else { return }
+        promptUpdate(release)
+    }
+
+    @objc private func checkForUpdatesAction() {
+        performUpdateCheck(userInitiated: true)
     }
 
     @objc private func selectThreshold(_ sender: NSMenuItem) {

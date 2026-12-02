@@ -85,6 +85,18 @@ public enum L10nKey: CaseIterable {
     case stateCalibrated
     case stateLoginError
     case unavailable
+    case updateAvailableMenu
+    case checkForUpdates
+    case autoCheckUpdates
+    case updateAvailableTitle
+    case updateAvailableBody
+    case updateInstallButton
+    case updateOpenReleaseButton
+    case updateLaterButton
+    case updateUpToDateTitle
+    case updateUpToDateBody
+    case updateFailedTitle
+    case updateInstalling
 }
 
 public enum L10n {
@@ -148,7 +160,19 @@ public enum L10n {
         .stateSleeping: "Sleeping...",
         .stateCalibrated: "Calibrated to %lld",
         .stateLoginError: "Login item error: %@",
-        .unavailable: "Unavailable"
+        .unavailable: "Unavailable",
+        .updateAvailableMenu: "Update Available: v%@...",
+        .checkForUpdates: "Check for Updates...",
+        .autoCheckUpdates: "Check for Updates Automatically",
+        .updateAvailableTitle: "Update Available: LidGuard v%@",
+        .updateAvailableBody: "You are currently using v%@. Version v%@ is available.",
+        .updateInstallButton: "Install & Restart",
+        .updateOpenReleaseButton: "Open Release Page",
+        .updateLaterButton: "Later",
+        .updateUpToDateTitle: "LidGuard is Up to Date",
+        .updateUpToDateBody: "You already have the latest version (v%@).",
+        .updateFailedTitle: "Update Check Failed",
+        .updateInstalling: "Downloading update..."
     ]
 
     private static let tr: [L10nKey: String] = [
@@ -195,7 +219,19 @@ public enum L10n {
         .stateSleeping: "Uyutuluyor...",
         .stateCalibrated: "Kalibre edildi: %lld",
         .stateLoginError: "Başlangıç hatası: %@",
-        .unavailable: "Okunamıyor"
+        .unavailable: "Okunamıyor",
+        .updateAvailableMenu: "Yeni Sürüm Mevcut: v%@...",
+        .checkForUpdates: "Güncellemeleri Denetle...",
+        .autoCheckUpdates: "Güncellemeleri Otomatik Denetle",
+        .updateAvailableTitle: "Yeni Sürüm Mevcut: LidGuard v%@",
+        .updateAvailableBody: "Mevcut sürüm: v%@. Yeni sürüm (v%@) yayınlandı.",
+        .updateInstallButton: "Yükle ve Yeniden Başlat",
+        .updateOpenReleaseButton: "Sürüm Sayfasını Aç",
+        .updateLaterButton: "Sonra",
+        .updateUpToDateTitle: "LidGuard Güncel",
+        .updateUpToDateBody: "Zaten en güncel sürümü kullanıyorsunuz (v%@).",
+        .updateFailedTitle: "Güncelleme Denetimi Başarısız",
+        .updateInstalling: "Güncelleme indiriliyor..."
     ]
 
     private static let de: [L10nKey: String] = [
@@ -242,7 +278,19 @@ public enum L10n {
         .stateSleeping: "Ruhezustand...",
         .stateCalibrated: "Kalibriert auf %lld",
         .stateLoginError: "Autostart-Fehler: %@",
-        .unavailable: "Nicht verfügbar"
+        .unavailable: "Nicht verfügbar",
+        .updateAvailableMenu: "Update verfügbar: v%@...",
+        .checkForUpdates: "Nach Updates suchen...",
+        .autoCheckUpdates: "Automatisch nach Updates suchen",
+        .updateAvailableTitle: "Update verfügbar: LidGuard v%@",
+        .updateAvailableBody: "Aktuelle Version: v%@. Version v%@ ist verfügbar.",
+        .updateInstallButton: "Installieren & Neu starten",
+        .updateOpenReleaseButton: "Release-Seite öffnen",
+        .updateLaterButton: "Später",
+        .updateUpToDateTitle: "LidGuard ist aktuell",
+        .updateUpToDateBody: "Sie nutzen bereits die neueste Version (v%@).",
+        .updateFailedTitle: "Update-Prüfung fehlgeschlagen",
+        .updateInstalling: "Update wird heruntergeladen..."
     ]
 
     private static let es: [L10nKey: String] = [
@@ -289,7 +337,19 @@ public enum L10n {
         .stateSleeping: "Suspendiendo...",
         .stateCalibrated: "Calibrado a %lld",
         .stateLoginError: "Error de inicio automático: %@",
-        .unavailable: "No disponible"
+        .unavailable: "No disponible",
+        .updateAvailableMenu: "Actualización disponible: v%@...",
+        .checkForUpdates: "Buscar actualizaciones...",
+        .autoCheckUpdates: "Buscar actualizaciones automáticamente",
+        .updateAvailableTitle: "Actualización disponible: LidGuard v%@",
+        .updateAvailableBody: "Versión actual: v%@. La versión v%@ está disponible.",
+        .updateInstallButton: "Instalar y reiniciar",
+        .updateOpenReleaseButton: "Abrir página de descarga",
+        .updateLaterButton: "Más tarde",
+        .updateUpToDateTitle: "LidGuard está actualizado",
+        .updateUpToDateBody: "Ya tienes la última versión (v%@).",
+        .updateFailedTitle: "Error al buscar actualizaciones",
+        .updateInstalling: "Descargando actualización..."
     ]
 
     private static let fr: [L10nKey: String] = [
@@ -336,6 +396,18 @@ public enum L10n {
         .stateSleeping: "Mise en veille...",
         .stateCalibrated: "Calibré à %lld",
         .stateLoginError: "Erreur de démarrage : %@",
-        .unavailable: "Indisponible"
+        .unavailable: "Indisponible",
+        .updateAvailableMenu: "Mise à jour disponible : v%@...",
+        .checkForUpdates: "Vérifier les mises à jour...",
+        .autoCheckUpdates: "Vérifier automatiquement les mises à jour",
+        .updateAvailableTitle: "Mise à jour disponible : LidGuard v%@",
+        .updateAvailableBody: "Version actuelle : v%@. La version v%@ est disponible.",
+        .updateInstallButton: "Installer et redémarrer",
+        .updateOpenReleaseButton: "Ouvrir la page de version",
+        .updateLaterButton: "Plus tard",
+        .updateUpToDateTitle: "LidGuard est à jour",
+        .updateUpToDateBody: "Vous disposez déjà de la dernière version (v%@).",
+        .updateFailedTitle: "Échec de la vérification",
+        .updateInstalling: "Téléchargement de la mise à jour..."
     ]
 }
