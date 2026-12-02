@@ -12,6 +12,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var pollTimer: Timer?
 
+    // Persistent menu items so titles & states update LIVE even while the menu is open
+    private let menu = NSMenu()
+    private let toggleItem = NSMenuItem(title: "", action: #selector(toggleEnabled), keyEquivalent: "")
+    private let dryRunItem = NSMenuItem(title: "", action: #selector(toggleDryRun), keyEquivalent: "")
+    private let lightItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let thresholdItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let stateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let dryCountItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let edgeItem = NSMenuItem(title: "", action: #selector(toggleEdgeOnly), keyEquivalent: "")
+    private let sensitivityRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let calibrateItem = NSMenuItem(title: "", action: #selector(calibrateFromCurrent), keyEquivalent: "")
+    private let langRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let loginItem = NSMenuItem(title: "", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+    private let sleepNowItem = NSMenuItem(title: "", action: #selector(sleepNowAction), keyEquivalent: "")
+    private let quitItem = NSMenuItem(title: "", action: #selector(quitApp), keyEquivalent: "q")
+
+    private var presetItems: [(key: L10nKey, value: Int64, item: NSMenuItem)] = []
+    private var languageItems: [(lang: AppLanguage, item: NSMenuItem)] = []
+
     private var selectedLanguage: AppLanguage = .auto
     private var dryRunTriggerCount = 0
     private var lastEventSummary = ""
@@ -72,14 +91,89 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupStatusItem()
         observeWakeEvents()
+        tick()
         startPolling()
-        updateUI()
     }
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        updateStatusIcon()
-        rebuildMenu()
+        buildMenuOnce()
+        statusItem.menu = menu
+        updateUI()
+    }
+
+    private func buildMenuOnce() {
+        menu.autoenablesItems = false
+
+        toggleItem.target = self
+        menu.addItem(toggleItem)
+
+        dryRunItem.target = self
+        menu.addItem(dryRunItem)
+
+        menu.addItem(.separator())
+
+        lightItem.isEnabled = false
+        menu.addItem(lightItem)
+
+        thresholdItem.isEnabled = false
+        menu.addItem(thresholdItem)
+
+        stateItem.isEnabled = false
+        menu.addItem(stateItem)
+
+        dryCountItem.isEnabled = false
+        dryCountItem.isHidden = true
+        menu.addItem(dryCountItem)
+
+        menu.addItem(.separator())
+
+        edgeItem.target = self
+        menu.addItem(edgeItem)
+
+        // Sensitivity submenu
+        let sensitivityMenu = NSMenu()
+        let presets: [(L10nKey, Int64)] = [
+            (.presetPitchBlack, 10_000),
+            (.presetNormal, 50_000),
+            (.presetSensitive, 100_000)
+        ]
+        for (labelKey, value) in presets {
+            let item = NSMenuItem(title: "", action: #selector(selectThreshold(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = NSNumber(value: value)
+            sensitivityMenu.addItem(item)
+            presetItems.append((labelKey, value, item))
+        }
+        sensitivityMenu.addItem(.separator())
+        calibrateItem.target = self
+        sensitivityMenu.addItem(calibrateItem)
+        sensitivityRoot.submenu = sensitivityMenu
+        menu.addItem(sensitivityRoot)
+
+        // Language submenu
+        let langMenu = NSMenu()
+        for langOption in AppLanguage.allCases {
+            let item = NSMenuItem(title: "", action: #selector(selectLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = langOption.rawValue
+            langMenu.addItem(item)
+            languageItems.append((langOption, item))
+        }
+        langRoot.submenu = langMenu
+        menu.addItem(langRoot)
+
+        // Launch at login
+        loginItem.target = self
+        menu.addItem(loginItem)
+
+        menu.addItem(.separator())
+
+        sleepNowItem.target = self
+        menu.addItem(sleepNowItem)
+
+        quitItem.target = self
+        menu.addItem(quitItem)
     }
 
     private func updateStatusIcon() {
@@ -107,143 +201,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.toolTip = "\(tooltip) — \(formattedLight(engine.lastRawLight))"
     }
 
-    private func rebuildMenu() {
-        let menu = NSMenu()
-
-        // Toggle active
-        let toggleItem = NSMenuItem(
-            title: engine.config.enabled ? t(.statusActivePause) : t(.statusPausedResume),
-            action: #selector(toggleEnabled),
-            keyEquivalent: ""
-        )
-        toggleItem.target = self
-        menu.addItem(toggleItem)
-
-        // Dry-Run toggle
-        let dryRunItem = NSMenuItem(
-            title: t(.dryRunToggle),
-            action: #selector(toggleDryRun),
-            keyEquivalent: ""
-        )
-        dryRunItem.target = self
-        dryRunItem.state = engine.config.dryRun ? .on : .off
-        menu.addItem(dryRunItem)
-
-        menu.addItem(.separator())
-
-        // Live telemetry
-        let lightItem = NSMenuItem(
-            title: tf(.ambientLightLabel, formattedLight(engine.lastRawLight)),
-            action: nil,
-            keyEquivalent: ""
-        )
-        lightItem.isEnabled = false
-        menu.addItem(lightItem)
-
-        let thresholdItem = NSMenuItem(
-            title: tf(.thresholdLabel, formattedLight(engine.config.darkThreshold)),
-            action: nil,
-            keyEquivalent: ""
-        )
-        thresholdItem.isEnabled = false
-        menu.addItem(thresholdItem)
-
-        let stateItem = NSMenuItem(
-            title: tf(.stateLabel, lastEventSummary),
-            action: nil,
-            keyEquivalent: ""
-        )
-        stateItem.isEnabled = false
-        menu.addItem(stateItem)
-
-        if dryRunTriggerCount > 0 {
-            let dryCountItem = NSMenuItem(
-                title: tf(.dryRunTriggersLabel, dryRunTriggerCount),
-                action: nil,
-                keyEquivalent: ""
-            )
-            dryCountItem.isEnabled = false
-            menu.addItem(dryCountItem)
-        }
-
-        menu.addItem(.separator())
-
-        // Dark room edge-trigger toggle
-        let edgeItem = NSMenuItem(
-            title: t(.darkRoomProtection),
-            action: #selector(toggleEdgeOnly),
-            keyEquivalent: ""
-        )
-        edgeItem.target = self
-        edgeItem.state = engine.config.edgeTriggerOnly ? .on : .off
-        menu.addItem(edgeItem)
-
-        // Sensitivity submenu
-        let sensitivityRoot = NSMenuItem(title: t(.sensitivityMenu), action: nil, keyEquivalent: "")
-        let sensitivityMenu = NSMenu()
-        let presets: [(L10nKey, Int64)] = [
-            (.presetPitchBlack, 10_000),
-            (.presetNormal, 50_000),
-            (.presetSensitive, 100_000)
-        ]
-        for (labelKey, value) in presets {
-            let item = NSMenuItem(title: t(labelKey), action: #selector(selectThreshold(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = NSNumber(value: value)
-            item.state = (engine.config.darkThreshold == value) ? .on : .off
-            sensitivityMenu.addItem(item)
-        }
-        sensitivityMenu.addItem(.separator())
-        let calibrateItem = NSMenuItem(
-            title: t(.calibrateFromCurrent),
-            action: #selector(calibrateFromCurrent),
-            keyEquivalent: ""
-        )
-        calibrateItem.target = self
-        sensitivityMenu.addItem(calibrateItem)
-        sensitivityRoot.submenu = sensitivityMenu
-        menu.addItem(sensitivityRoot)
-
-        // Language submenu
-        let langRoot = NSMenuItem(title: t(.languageMenu), action: nil, keyEquivalent: "")
-        let langMenu = NSMenu()
-        for langOption in AppLanguage.allCases {
-            let title = (langOption == .auto) ? t(.languageAuto) : langOption.nativeDisplayName
-            let item = NSMenuItem(title: title, action: #selector(selectLanguage(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = langOption.rawValue
-            item.state = (selectedLanguage == langOption) ? .on : .off
-            langMenu.addItem(item)
-        }
-        langRoot.submenu = langMenu
-        menu.addItem(langRoot)
-
-        // Launch at login
-        let loginItem = NSMenuItem(
-            title: t(.launchAtLogin),
-            action: #selector(toggleLaunchAtLogin),
-            keyEquivalent: ""
-        )
-        loginItem.target = self
-        loginItem.state = launchAgent.isInstalled ? .on : .off
-        menu.addItem(loginItem)
-
-        menu.addItem(.separator())
-
-        let sleepNowItem = NSMenuItem(title: t(.sleepNow), action: #selector(sleepNowAction), keyEquivalent: "")
-        sleepNowItem.target = self
-        menu.addItem(sleepNowItem)
-
-        let quitItem = NSMenuItem(title: t(.quitApp), action: #selector(quitApp), keyEquivalent: "q")
-        quitItem.target = self
-        menu.addItem(quitItem)
-
-        statusItem.menu = menu
-    }
-
+    /// Updates menu item titles & states in place so values refresh LIVE while menu is open.
     private func updateUI() {
         updateStatusIcon()
-        rebuildMenu()
+
+        toggleItem.title = engine.config.enabled ? t(.statusActivePause) : t(.statusPausedResume)
+
+        dryRunItem.title = t(.dryRunToggle)
+        dryRunItem.state = engine.config.dryRun ? .on : .off
+
+        lightItem.title = tf(.ambientLightLabel, formattedLight(engine.lastRawLight))
+        thresholdItem.title = tf(.thresholdLabel, formattedLight(engine.config.darkThreshold))
+        stateItem.title = tf(.stateLabel, lastEventSummary)
+
+        dryCountItem.isHidden = (dryRunTriggerCount == 0)
+        if dryRunTriggerCount > 0 {
+            dryCountItem.title = tf(.dryRunTriggersLabel, dryRunTriggerCount)
+        }
+
+        edgeItem.title = t(.darkRoomProtection)
+        edgeItem.state = engine.config.edgeTriggerOnly ? .on : .off
+
+        sensitivityRoot.title = t(.sensitivityMenu)
+        for entry in presetItems {
+            entry.item.title = t(entry.key)
+            entry.item.state = (engine.config.darkThreshold == entry.value) ? .on : .off
+        }
+        calibrateItem.title = t(.calibrateFromCurrent)
+
+        langRoot.title = t(.languageMenu)
+        for entry in languageItems {
+            entry.item.title = (entry.lang == .auto) ? t(.languageAuto) : entry.lang.nativeDisplayName
+            entry.item.state = (selectedLanguage == entry.lang) ? .on : .off
+        }
+
+        loginItem.title = t(.launchAtLogin)
+        loginItem.state = launchAgent.isInstalled ? .on : .off
+
+        sleepNowItem.title = t(.sleepNow)
+        quitItem.title = t(.quitApp)
     }
 
     private func observeWakeEvents() {
@@ -262,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startPolling() {
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
+        pollTimer = Timer(timeInterval: 0.6, repeats: true) { [weak self] _ in
             self?.tick()
         }
         if let pollTimer {

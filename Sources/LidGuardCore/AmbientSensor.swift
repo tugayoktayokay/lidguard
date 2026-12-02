@@ -16,7 +16,8 @@ public protocol SleepExecuting {
 }
 
 /// Native IOKit reader for Apple Silicon (M1/M2/M3/M4+) ambient light sensor.
-/// Queries IOMobileFramebuffer services directly with zero subprocesses.
+/// Queries the built-in display's IOMobileFramebuffer directly (ignoring external/unused
+/// display pipes that report a hardcoded 65536 dummy value) with zero subprocesses.
 public final class IOKitAmbientSensor: AmbientSensorReading {
     public init() {}
 
@@ -32,7 +33,9 @@ public final class IOKitAmbientSensor: AmbientSensorReading {
         }
         defer { IOObjectRelease(iterator) }
 
-        var maxBrightness: Int64?
+        var builtInBrightness: Int64?
+        var fallbackBrightness: Int64?
+
         var service = IOIteratorNext(iterator)
         while service != 0 {
             defer {
@@ -40,25 +43,48 @@ public final class IOKitAmbientSensor: AmbientSensorReading {
                 service = IOIteratorNext(iterator)
             }
 
-            if let unmanaged = IORegistryEntryCreateCFProperty(
-                service,
-                "AmbientBrightness" as CFString,
-                kCFAllocatorDefault,
-                0
-            ) {
-                let value = unmanaged.takeRetainedValue()
-                if let num = value as? NSNumber {
-                    let raw = num.int64Value
-                    if let currentMax = maxBrightness {
-                        if raw > currentMax { maxBrightness = raw }
-                    } else {
-                        maxBrightness = raw
-                    }
-                }
+            guard let raw = readInt64Property(service, key: "AmbientBrightness") else {
+                continue
+            }
+
+            if fallbackBrightness == nil {
+                fallbackBrightness = raw
+            }
+
+            let isBuiltIn = readBoolProperty(service, key: "IOMFBSupports2DBL") == true
+                || readBoolProperty(service, key: "BLMPowergateEnable") == true
+
+            if isBuiltIn {
+                builtInBrightness = raw
+                break
             }
         }
 
-        return maxBrightness
+        return builtInBrightness ?? fallbackBrightness
+    }
+
+    private func readInt64Property(_ service: io_registry_entry_t, key: String) -> Int64? {
+        guard let unmanaged = IORegistryEntryCreateCFProperty(
+            service,
+            key as CFString,
+            kCFAllocatorDefault,
+            0
+        ) else {
+            return nil
+        }
+        return (unmanaged.takeRetainedValue() as? NSNumber)?.int64Value
+    }
+
+    private func readBoolProperty(_ service: io_registry_entry_t, key: String) -> Bool? {
+        guard let unmanaged = IORegistryEntryCreateCFProperty(
+            service,
+            key as CFString,
+            kCFAllocatorDefault,
+            0
+        ) else {
+            return nil
+        }
+        return (unmanaged.takeRetainedValue() as? NSNumber)?.boolValue
     }
 }
 
