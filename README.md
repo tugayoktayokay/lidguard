@@ -1,5 +1,7 @@
 # LidGuard
 
+**Languages:** **English** | [Türkçe](README.tr.md)
+
 **Native macOS menu bar app that restores automatic sleep when closing a MacBook lid with a broken Hall (magnetic) sensor.**
 
 Built specifically for Apple Silicon MacBooks (including **M1 MacBook Air**, which lacks both a Lid Angle Sensor and an internal MEMS accelerometer), **LidGuard** reads the built-in ambient light sensor directly via **IOKit** with zero subprocesses, near-zero CPU/battery overhead, and smart protections against false triggers in dark rooms.
