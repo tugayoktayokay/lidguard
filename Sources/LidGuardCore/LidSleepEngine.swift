@@ -1,0 +1,124 @@
+import Foundation
+
+public struct LidGuardConfig: Equatable {
+    public var enabled: Bool
+    public var dryRun: Bool
+    public var darkThreshold: Int64
+    public var requiredDarkHits: Int
+    public var minIdleSeconds: TimeInterval
+    public var wakeCooldownSeconds: TimeInterval
+    public var edgeTriggerOnly: Bool
+
+    public init(
+        enabled: Bool = true,
+        dryRun: Bool = false,
+        darkThreshold: Int64 = 50_000,
+        requiredDarkHits: Int = 3,
+        minIdleSeconds: TimeInterval = 2.5,
+        wakeCooldownSeconds: TimeInterval = 10.0,
+        edgeTriggerOnly: Bool = true
+    ) {
+        self.enabled = enabled
+        self.dryRun = dryRun
+        self.darkThreshold = darkThreshold
+        self.requiredDarkHits = requiredDarkHits
+        self.minIdleSeconds = minIdleSeconds
+        self.wakeCooldownSeconds = wakeCooldownSeconds
+        self.edgeTriggerOnly = edgeTriggerOnly
+    }
+}
+
+public enum TickOutcome: Equatable {
+    case disabled
+    case wakeCooldown(remainingSeconds: TimeInterval)
+    case sensorUnavailable
+    case bright(rawValue: Int64)
+    case ignoredAlreadyDark(rawValue: Int64)
+    case ignoredUserActive(rawValue: Int64, idleSeconds: TimeInterval)
+    case darkCounting(rawValue: Int64, hits: Int, required: Int)
+    case triggeredDryRun(rawValue: Int64)
+    case triggeredSleep(rawValue: Int64)
+}
+
+/// Pure, deterministic state machine for lid-close detection via ambient light.
+/// Fully testable in isolation without touching real hardware or sleeping the Mac.
+public final class LidSleepEngine {
+    public var config: LidGuardConfig
+    public private(set) var darkHits: Int = 0
+    public private(set) var wasBright: Bool = true
+    public private(set) var lastRawLight: Int64?
+    public private(set) var wakeCooldownUntil: TimeInterval = 0
+
+    public init(config: LidGuardConfig = LidGuardConfig()) {
+        self.config = config
+    }
+
+    public func notifySystemDidWake(now: TimeInterval) {
+        darkHits = 0
+        wakeCooldownUntil = now + config.wakeCooldownSeconds
+        if config.edgeTriggerOnly {
+            wasBright = false
+        }
+    }
+
+    public func resetCounters() {
+        darkHits = 0
+    }
+
+    /// Evaluates one sensor sample and returns what action should be taken.
+    public func evaluate(
+        rawLight: Int64?,
+        idleSeconds: TimeInterval,
+        now: TimeInterval
+    ) -> TickOutcome {
+        if let rawLight {
+            lastRawLight = rawLight
+        }
+
+        guard config.enabled else {
+            darkHits = 0
+            return .disabled
+        }
+
+        if now < wakeCooldownUntil {
+            darkHits = 0
+            return .wakeCooldown(remainingSeconds: wakeCooldownUntil - now)
+        }
+
+        guard let light = rawLight else {
+            return .sensorUnavailable
+        }
+
+        if light >= config.darkThreshold {
+            darkHits = 0
+            wasBright = true
+            return .bright(rawValue: light)
+        }
+
+        // Light is below threshold
+        if config.edgeTriggerOnly && !wasBright {
+            darkHits = 0
+            return .ignoredAlreadyDark(rawValue: light)
+        }
+
+        if idleSeconds < config.minIdleSeconds {
+            darkHits = 0
+            return .ignoredUserActive(rawValue: light, idleSeconds: idleSeconds)
+        }
+
+        darkHits += 1
+        if darkHits >= max(1, config.requiredDarkHits) {
+            darkHits = 0
+            wasBright = false
+            return config.dryRun ? .triggeredDryRun(rawValue: light) : .triggeredSleep(rawValue: light)
+        }
+
+        return .darkCounting(rawValue: light, hits: darkHits, required: max(1, config.requiredDarkHits))
+    }
+
+    public static func formatLux(_ rawValue: Int64?) -> String {
+        guard let raw = rawValue else { return "Unavailable" }
+        let lux = Double(raw) / 65_536.0
+        return String(format: "%.2f lux (%lld)", lux, raw)
+    }
+}
