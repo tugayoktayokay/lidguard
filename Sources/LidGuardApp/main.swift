@@ -3,6 +3,9 @@ import Foundation
 import LidGuardCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let appVersion = "1.2.0"
+    private static let githubURL = URL(string: "https://github.com/tugayoktayokay/lidguard")!
+
     private let sensor = IOKitAmbientSensor()
     private let idleReader = CoreGraphicsIdleReader()
     private let sleepExecutor = SystemSleepExecutor()
@@ -15,17 +18,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Persistent menu items so titles & states update LIVE even while the menu is open
     private let menu = NSMenu()
     private let toggleItem = NSMenuItem(title: "", action: #selector(toggleEnabled), keyEquivalent: "")
-    private let dryRunItem = NSMenuItem(title: "", action: #selector(toggleDryRun), keyEquivalent: "")
     private let lightItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+
+    // Submenus
+    private let sensitivityRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let calibrateItem = NSMenuItem(title: "", action: #selector(calibrateFromCurrent), keyEquivalent: "")
+    private let advancedRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let dryRunItem = NSMenuItem(title: "", action: #selector(toggleDryRun), keyEquivalent: "")
+    private let edgeItem = NSMenuItem(title: "", action: #selector(toggleEdgeOnly), keyEquivalent: "")
     private let thresholdItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let stateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let dryCountItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let edgeItem = NSMenuItem(title: "", action: #selector(toggleEdgeOnly), keyEquivalent: "")
-    private let sensitivityRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let calibrateItem = NSMenuItem(title: "", action: #selector(calibrateFromCurrent), keyEquivalent: "")
+
     private let langRoot = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
     private let sleepNowItem = NSMenuItem(title: "", action: #selector(sleepNowAction), keyEquivalent: "")
+    private let aboutItem = NSMenuItem(title: "", action: #selector(showAbout), keyEquivalent: "")
     private let quitItem = NSMenuItem(title: "", action: #selector(quitApp), keyEquivalent: "q")
 
     private var presetItems: [(key: L10nKey, value: Int64, item: NSMenuItem)] = []
@@ -64,6 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let execPath = Bundle.main.executablePath ?? CommandLine.arguments[0]
+        launchAgent.syncPathIfInstalled(appExecutablePath: execPath)
+
         let defaults = UserDefaults.standard
         if let savedLang = defaults.string(forKey: Keys.language),
            let parsed = AppLanguage(rawValue: savedLang) {
@@ -105,31 +116,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func buildMenuOnce() {
         menu.autoenablesItems = false
 
+        // Top-level: clean and focused
         toggleItem.target = self
         menu.addItem(toggleItem)
-
-        dryRunItem.target = self
-        menu.addItem(dryRunItem)
-
-        menu.addItem(.separator())
 
         lightItem.isEnabled = false
         menu.addItem(lightItem)
 
-        thresholdItem.isEnabled = false
-        menu.addItem(thresholdItem)
-
-        stateItem.isEnabled = false
-        menu.addItem(stateItem)
-
-        dryCountItem.isEnabled = false
-        dryCountItem.isHidden = true
-        menu.addItem(dryCountItem)
-
         menu.addItem(.separator())
-
-        edgeItem.target = self
-        menu.addItem(edgeItem)
 
         // Sensitivity submenu
         let sensitivityMenu = NSMenu()
@@ -151,6 +145,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sensitivityRoot.submenu = sensitivityMenu
         menu.addItem(sensitivityRoot)
 
+        // Advanced & Diagnostics submenu (keeps main menu clean)
+        let advancedMenu = NSMenu()
+        advancedMenu.autoenablesItems = false
+
+        dryRunItem.target = self
+        advancedMenu.addItem(dryRunItem)
+
+        edgeItem.target = self
+        advancedMenu.addItem(edgeItem)
+
+        advancedMenu.addItem(.separator())
+
+        thresholdItem.isEnabled = false
+        advancedMenu.addItem(thresholdItem)
+
+        stateItem.isEnabled = false
+        advancedMenu.addItem(stateItem)
+
+        dryCountItem.isEnabled = false
+        dryCountItem.isHidden = true
+        advancedMenu.addItem(dryCountItem)
+
+        advancedRoot.submenu = advancedMenu
+        menu.addItem(advancedRoot)
+
         // Language submenu
         let langMenu = NSMenu()
         for langOption in AppLanguage.allCases {
@@ -171,6 +190,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         sleepNowItem.target = self
         menu.addItem(sleepNowItem)
+
+        aboutItem.target = self
+        menu.addItem(aboutItem)
 
         quitItem.target = self
         menu.addItem(quitItem)
@@ -206,21 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateStatusIcon()
 
         toggleItem.title = engine.config.enabled ? t(.statusActivePause) : t(.statusPausedResume)
-
-        dryRunItem.title = t(.dryRunToggle)
-        dryRunItem.state = engine.config.dryRun ? .on : .off
-
         lightItem.title = tf(.ambientLightLabel, formattedLight(engine.lastRawLight))
-        thresholdItem.title = tf(.thresholdLabel, formattedLight(engine.config.darkThreshold))
-        stateItem.title = tf(.stateLabel, lastEventSummary)
-
-        dryCountItem.isHidden = (dryRunTriggerCount == 0)
-        if dryRunTriggerCount > 0 {
-            dryCountItem.title = tf(.dryRunTriggersLabel, dryRunTriggerCount)
-        }
-
-        edgeItem.title = t(.darkRoomProtection)
-        edgeItem.state = engine.config.edgeTriggerOnly ? .on : .off
 
         sensitivityRoot.title = t(.sensitivityMenu)
         for entry in presetItems {
@@ -228,6 +236,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             entry.item.state = (engine.config.darkThreshold == entry.value) ? .on : .off
         }
         calibrateItem.title = t(.calibrateFromCurrent)
+
+        advancedRoot.title = t(.advancedMenu)
+        dryRunItem.title = t(.dryRunToggle)
+        dryRunItem.state = engine.config.dryRun ? .on : .off
+        edgeItem.title = t(.darkRoomProtection)
+        edgeItem.state = engine.config.edgeTriggerOnly ? .on : .off
+        thresholdItem.title = tf(.thresholdLabel, formattedLight(engine.config.darkThreshold))
+        stateItem.title = tf(.stateLabel, lastEventSummary)
+        dryCountItem.isHidden = (dryRunTriggerCount == 0)
+        if dryRunTriggerCount > 0 {
+            dryCountItem.title = tf(.dryRunTriggersLabel, dryRunTriggerCount)
+        }
 
         langRoot.title = t(.languageMenu)
         for entry in languageItems {
@@ -239,6 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loginItem.state = launchAgent.isInstalled ? .on : .off
 
         sleepNowItem.title = t(.sleepNow)
+        aboutItem.title = t(.aboutMenu)
         quitItem.title = t(.quitApp)
     }
 
@@ -371,6 +392,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateUI()
         } else {
             sleepExecutor.sleepNow()
+        }
+    }
+
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = tf(.aboutTitle, Self.appVersion)
+        alert.informativeText = t(.aboutBody)
+        if let icon = NSImage(systemSymbolName: "moon.zzz.fill", accessibilityDescription: "LidGuard") {
+            alert.icon = icon
+        }
+        alert.addButton(withTitle: t(.aboutClose))
+        alert.addButton(withTitle: t(.aboutOpenGitHub))
+
+        let response = alert.runModal()
+        if response == .alertSecondButtonReturn {
+            NSWorkspace.shared.open(Self.githubURL)
         }
     }
 

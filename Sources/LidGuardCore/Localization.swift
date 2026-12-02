@@ -53,6 +53,7 @@ public enum L10nKey: CaseIterable {
     case dryRunTriggersLabel
     case darkRoomProtection
     case sensitivityMenu
+    case advancedMenu
     case presetPitchBlack
     case presetNormal
     case presetSensitive
@@ -61,6 +62,11 @@ public enum L10nKey: CaseIterable {
     case languageAuto
     case launchAtLogin
     case sleepNow
+    case aboutMenu
+    case aboutTitle
+    case aboutBody
+    case aboutOpenGitHub
+    case aboutClose
     case quitApp
     case stateReady
     case statePaused
@@ -107,7 +113,8 @@ public enum L10n {
         .stateLabel: "State: %@",
         .dryRunTriggersLabel: "Dry-Run Triggers: %d",
         .darkRoomProtection: "Dark Room Protection (Sudden Drop Only)",
-        .sensitivityMenu: "Sensitivity Threshold",
+        .sensitivityMenu: "Sensitivity",
+        .advancedMenu: "Advanced & Diagnostics",
         .presetPitchBlack: "Pitch Black (10,000 — Fewest false triggers)",
         .presetNormal: "Normal (50,000 — Recommended)",
         .presetSensitive: "Sensitive (100,000 — Bright rooms)",
@@ -116,6 +123,11 @@ public enum L10n {
         .languageAuto: "Auto (System)",
         .launchAtLogin: "Launch at Login",
         .sleepNow: "Sleep Now",
+        .aboutMenu: "About LidGuard",
+        .aboutTitle: "LidGuard v%@",
+        .aboutBody: "Automatic sleep workaround for Apple Silicon MacBooks with a broken Hall (lid) sensor.\n\nCreated by Tugay Oktay Okay\nLicense: MIT (Open Source)\ngithub.com/tugayoktayokay/lidguard",
+        .aboutOpenGitHub: "Open GitHub",
+        .aboutClose: "OK",
         .quitApp: "Quit LidGuard",
         .stateReady: "Ready",
         .statePaused: "Paused",
@@ -145,7 +157,8 @@ public enum L10n {
         .stateLabel: "Durum: %@",
         .dryRunTriggersLabel: "Test Tetikleme Sayısı: %d",
         .darkRoomProtection: "Karanlık Oda Koruması (Sadece Ani Düşüş)",
-        .sensitivityMenu: "Hassasiyet Eşiği",
+        .sensitivityMenu: "Hassasiyet",
+        .advancedMenu: "Gelişmiş & Tanılama",
         .presetPitchBlack: "Zifiri Karanlık (10.000 — En az yanlış tetikleme)",
         .presetNormal: "Normal (50.000 — Önerilen)",
         .presetSensitive: "Hassas (100.000 — Aydınlık ortamlar)",
@@ -154,6 +167,11 @@ public enum L10n {
         .languageAuto: "Otomatik (Sistem)",
         .launchAtLogin: "Oturum Açılışında Başlat",
         .sleepNow: "Şimdi Uyut",
+        .aboutMenu: "LidGuard Hakkında",
+        .aboutTitle: "LidGuard v%@",
+        .aboutBody: "Kapak (Hall) sensörü arızalı Apple Silicon MacBook'lar için ortam ışığı tabanlı otomatik uyku uygulaması.\n\nGeliştirici: Tugay Oktay Okay\nLisans: MIT (Açık Kaynak)\ngithub.com/tugayoktayokay/lidguard",
+        .aboutOpenGitHub: "GitHub'da Aç",
+        .aboutClose: "Tamam",
         .quitApp: "LidGuard'dan Çık",
         .stateReady: "Hazır",
         .statePaused: "Duraklatıldı",
@@ -184,6 +202,7 @@ public enum L10n {
         .dryRunTriggersLabel: "Test-Auslösungen: %d",
         .darkRoomProtection: "Dunkelraum-Schutz (Nur plötzlicher Abfall)",
         .sensitivityMenu: "Empfindlichkeit",
+        .advancedMenu: "Erweitert & Diagnose",
         .presetPitchBlack: "Stockdunkel (10.000 — Wenigste Fehlauslösungen)",
         .presetNormal: "Normal (50.000 — Empfohlen)",
         .presetSensitive: "Empfindlich (100.000 — Helle Räume)",
@@ -192,6 +211,11 @@ public enum L10n {
         .languageAuto: "Automatisch (System)",
         .launchAtLogin: "Bei Anmeldung starten",
         .sleepNow: "Jetzt Ruhezustand",
+        .aboutMenu: "Über LidGuard",
+        .aboutTitle: "LidGuard v%@",
+        .aboutBody: "Automatischer Ruhezustand für Apple-Silicon-MacBooks mit defektem Hall-Sensor.\n\nEntwickelt von Tugay Oktay Okay\nLizenz: MIT (Open Source)\ngithub.com/tugayoktayokay/lidguard",
+        .aboutOpenGitHub: "GitHub öffnen",
+        .aboutClose: "OK",
         .quitApp: "LidGuard beenden",
         .stateReady: "Bereit",
         .statePaused: "Pausiert",
@@ -222,6 +246,7 @@ public enum L10n {
         .dryRunTriggersLabel: "Disparos de prueba: %d",
         .darkRoomProtection: "Protección cuarto oscuro (Solo caída brusca)",
         .sensitivityMenu: "Sensibilidad",
+        .advancedMenu: "Avanzado y diagnóstico",
         .presetPitchBlack: "Oscuridad total (10.000 — Menos falsos positivos)",
         .presetNormal: "Normal (50.000 — Recomendado)",
         .presetSensitive: "Sensible (100.000 — Ambientes luminosos)",
@@ -230,6 +255,11 @@ public enum L10n {
         .languageAuto: "Automático (Sistema)",
         .launchAtLogin: "Iniciar al iniciar sesión",
         .sleepNow: "Suspender ahora",
+        .aboutMenu: "Acerca de LidGuard",
+        .aboutTitle: "LidGuard v%@",
+        .aboutBody: "Suspensión automática para MacBooks Apple Silicon con sensor Hall averiado.\n\nCreado por Tugay Oktay Okay\nLicencia: MIT (Código abierto)\ngithub.com/tugayoktayokay/lidguard",
+        .aboutOpenGitHub: "Abrir en GitHub",
+        .aboutClose: "Aceptar",
         .quitApp: "Salir de LidGuard",
         .stateReady: "Listo",
         .statePaused: "En pausa",
@@ -260,6 +290,7 @@ public enum L10n {
         .dryRunTriggersLabel: "Déclenchements test : %d",
         .darkRoomProtection: "Protection pièce sombre (Chute brusque uniquement)",
         .sensitivityMenu: "Sensibilité",
+        .advancedMenu: "Avancé et diagnostic",
         .presetPitchBlack: "Noir total (10 000 — Moins de faux positifs)",
         .presetNormal: "Normal (50 000 — Recommandé)",
         .presetSensitive: "Sensible (100 000 — Pièces lumineuses)",
@@ -268,6 +299,11 @@ public enum L10n {
         .languageAuto: "Automatique (Système)",
         .launchAtLogin: "Lancer à l'ouverture de session",
         .sleepNow: "Mettre en veille maintenant",
+        .aboutMenu: "À propos de LidGuard",
+        .aboutTitle: "LidGuard v%@",
+        .aboutBody: "Mise en veille automatique pour MacBook Apple Silicon avec capteur Hall défectueux.\n\nCréé par Tugay Oktay Okay\nLicence : MIT (Open Source)\ngithub.com/tugayoktayokay/lidguard",
+        .aboutOpenGitHub: "Ouvrir sur GitHub",
+        .aboutClose: "OK",
         .quitApp: "Quitter LidGuard",
         .stateReady: "Prêt",
         .statePaused: "En pause",
