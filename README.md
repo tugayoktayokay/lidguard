@@ -25,11 +25,11 @@
 <p>
   <a href="https://github.com/tugayoktayokay/lidguard/releases/latest"><b>⬇ Download LidGuard.app</b></a>
   &nbsp;·&nbsp;
-  <a href="#-how-it-works">How It Works</a>
+  <a href="#how-it-works">How It Works</a>
   &nbsp;·&nbsp;
-  <a href="#-isolated-testing-without-sleeping-your-mac">Dry-Run Test Mode</a>
+  <a href="#isolated-testing-without-sleeping-your-mac">Dry-Run Test Mode</a>
   &nbsp;·&nbsp;
-  <a href="#-comparison">Comparison</a>
+  <a href="#installation">Installation</a>
 </p>
 
 </div>
@@ -50,17 +50,12 @@ When a MacBook's Hall (magnetic) sensor fails — or a replacement screen is mis
 
 On **M1 MacBook Air (A2337)**, Apple included neither a hinge **Lid Angle Sensor** (introduced on M2 Air / M1 Pro 14") nor an internal **SPU Accelerometer**. The **Ambient Light Sensor** is the only reliable passive internal sensor left.
 
-### Comparison
+### Highlights
 
-| Feature | **LidGuard** | Shell Script (`ioreg -l`) | `LidAngleSensor` |
-| :--- | :---: | :---: | :---: |
-| Works on **M1 MacBook Air (A2337)** | ✅ | ✅ | ❌ *(no angle sensor)* |
-| Works when **Hall sensor is broken** | ✅ | ✅ | ❌ |
-| **Zero subprocesses** (Native IOKit) | ✅ | ❌ *(spawns `ioreg` loop)* | ✅ |
-| **External display safe** (ignores dummy `65536` pipes) | ✅ | ❌ | — |
-| **Dark-room protection** (edge-trigger + idle guard) | ✅ | ❌ | — |
-| **Isolated Dry-Run test mode** | ✅ | ❌ | — |
-| **Menu bar UI + 5 Languages + Launch at Login** | ✅ | ❌ | — |
+- **Native IOKit Sensor Reader:** Reads `AmbientBrightness` directly from the built-in display pipe (`IOMFBSupports2DBL`) with zero subprocesses and near-zero CPU/battery usage.
+- **External Display Safe:** Ignores external/unused display pipes so closing your lid always registers true `0.00 lux` darkness.
+- **3-Layer False-Trigger Protection:** Combines keyboard/trackpad idle guard (`≥ 2.5s`), dark-room edge-trigger detection, and a 10-second post-wake cooldown.
+- **Clean Menu Bar UX:** Live lux readout, 1-click Pause/Resume, 1-click Calibration, isolated Dry-Run Test Mode, Launch at Login, and 5 languages (**Auto**, English, Türkçe, Deutsch, Español, Français).
 
 ---
 

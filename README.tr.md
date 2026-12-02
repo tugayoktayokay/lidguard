@@ -29,7 +29,7 @@
   &nbsp;·&nbsp;
   <a href="#i%CC%87zole-test-maci-uyutmadan">Dry-Run Test Modu</a>
   &nbsp;·&nbsp;
-  <a href="#kar%C5%9F%C4%B1la%C5%9Ft%C4%B1rma">Karşılaştırma</a>
+  <a href="#kurulum">Kurulum</a>
 </p>
 
 </div>
@@ -50,17 +50,12 @@ MacBook’un Hall (mıknatıs) sensörü bozulduğunda — veya değişen ekrand
 
 **M1 MacBook Air (A2337)** modelinde ne menteşe **Lid Angle Sensor** (M2 Air / M1 Pro 14" ile geldi) ne de dahili **SPU ivmeölçer** bulunur. Geriye kalan tek pasif dahili sensör **Ortam Işığı Sensörüdür**.
 
-### Karşılaştırma
+### Öne Çıkan Özellikler
 
-| Özellik | **LidGuard** | Shell Script (`ioreg -l`) | `LidAngleSensor` |
-| :--- | :---: | :---: | :---: |
-| **M1 MacBook Air (A2337)** desteği | ✅ | ✅ | ❌ *(açı sensörü yok)* |
-| **Bozuk Hall sensöründe** çalışır | ✅ | ✅ | ❌ |
-| **Sıfır alt süreç** (Native IOKit) | ✅ | ❌ *(sürekli `ioreg` açar)* | ✅ |
-| **Harici monitör güvenli** (sahte `65536` borusunu atlar) | ✅ | ❌ | — |
-| **Karanlık oda koruması** (ani düşüş + aktivite kilidi) | ✅ | ❌ | — |
-| **İzole Dry-Run test modu** | ✅ | ❌ | — |
-| **Menü çubuğu + 5 Dil + Otomatik Başlatma** | ✅ | ❌ | — |
+- **Native IOKit Sensör Okuma:** `AmbientBrightness` değerini alt süreç açmadan doğrudan dahili ekran borusundan (`IOMFBSupports2DBL`) okur; CPU ve pil tüketimi sıfıra yakındır.
+- **Harici Monitör Uyumlu:** Harici/boş ekran borularını filtreler, kapak kapandığında gerçek `0.00 lux` değerini yakalar.
+- **3 Katmanlı Yanlış Tetikleme Koruması:** Klavye/trackpad aktivite kilidi (`≥ 2.5sn`), karanlık oda ani-düşüş filtresi ve uyku sonrası 10 saniye bekleme.
+- **Sade Menü Çubuğu Deneyimi:** Canlı lux göstergesi, tek tıkla Duraklat/Başlat, tek tıkla Kalibrasyon, izole Dry-Run Test Modu, Oturum Açılışında Başlat ve 5 dil (**Otomatik**, English, Türkçe, Deutsch, Español, Français).
 
 ---
 
