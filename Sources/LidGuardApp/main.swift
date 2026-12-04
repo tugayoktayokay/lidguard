@@ -4,7 +4,7 @@ import LidGuardCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let appVersion: String = {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4.3"
     }()
     private static let githubURL = URL(string: "https://github.com/tugayoktayokay/lidguard")!
     private static let updateCheckIntervalSeconds: TimeInterval = 24 * 60 * 60
@@ -352,20 +352,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func handleSystemWillSleep() {
-        engine.notifySystemWillSleep()
+        DispatchQueue.main.async { [weak self] in
+            self?.engine.notifySystemWillSleep()
+        }
     }
 
     @objc private func handleSystemDidWake() {
-        engine.notifySystemDidWake(now: Date().timeIntervalSince1970)
-        lastEventSummary = tf(.stateWakeCooldown, Int(engine.config.wakeCooldownSeconds))
-        restartPolling()
-        tick()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.engine.notifySystemDidWake(now: Date().timeIntervalSince1970)
+            self.lastEventSummary = self.tf(.stateWakeCooldown, Int(self.engine.config.wakeCooldownSeconds))
+            self.restartPolling()
+            self.tick()
+        }
     }
 
     @objc private func handleScreensDidWake() {
-        engine.resetCounters()
-        restartPolling()
-        tick()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.engine.resetCounters()
+            self.restartPolling()
+            self.tick()
+        }
     }
 
     private func startPolling() {
@@ -576,8 +584,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleEdgeOnly() {
         engine.config.edgeTriggerOnly.toggle()
+        engine.resetCounters()
         UserDefaults.standard.set(engine.config.edgeTriggerOnly, forKey: Keys.edgeOnly)
-        updateUI()
+        tick()
     }
 
     @objc private func toggleExternalDisplayProtection() {
@@ -667,6 +676,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let response = alert.runModal()
         if response == .alertSecondButtonReturn {
             NSWorkspace.shared.open(Self.githubURL)
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        pollTimer?.invalidate()
+        updateTimer?.invalidate()
+        if let token = activityToken {
+            ProcessInfo.processInfo.endActivity(token)
+            activityToken = nil
         }
     }
 

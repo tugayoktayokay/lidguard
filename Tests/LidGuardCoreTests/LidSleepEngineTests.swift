@@ -206,4 +206,58 @@ final class LidSleepEngineTests: XCTestCase {
         // 11 seconds later, cooldown must have expired
         XCTAssertEqual(engine.evaluate(rawLight: 100_000, idleSeconds: 0.0, now: 6_411), .bright(rawValue: 100_000))
     }
+
+    func testRejectedSleepAttemptRetriesAfterCooldown() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 2,
+            minIdleSeconds: 2.0,
+            wakeCooldownSeconds: 10.0,
+            edgeTriggerOnly: true
+        ))
+
+        _ = engine.evaluate(rawLight: 100_000, idleSeconds: 0.0, now: 10)
+        _ = engine.evaluate(rawLight: 0, idleSeconds: 4.0, now: 11)
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 12), .triggeredSleep(rawValue: 0))
+
+        // Suppose pmset sleepnow was rejected by a power assertion (no willSleep/didWake arrived).
+        // During cooldown it waits without spamming pmset:
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 8.0, now: 15), .wakeCooldown(remainingSeconds: 7.0))
+
+        // Once cooldown expires and lid is still closed, it MUST retry sleep instead of locking up:
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 16.0, now: 23), .darkCounting(rawValue: 0, hits: 1, required: 2))
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 17.0, now: 24), .triggeredSleep(rawValue: 0))
+    }
+
+    func testStaleDimLightSpikeDoesNotCauseFalsePositiveHoursLater() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 1,
+            minIdleSeconds: 2.0,
+            wakeCooldownSeconds: 10.0,
+            edgeTriggerOnly: true
+        ))
+
+        engine.notifySystemDidWake(now: 100)
+        // Brief phone flashlight spike during evening
+        _ = engine.evaluate(rawLight: 20_000, idleSeconds: 0.5, now: 120)
+        // 5 minutes later in dark room, user pauses typing for 5 seconds -> must NOT sleep
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 420), .ignoredAlreadyDark(rawValue: 0))
+    }
+
+    func testDimRoomRelativeDropWorksWithSlightLightLeakAndHighThreshold() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 100_000,
+            requiredDarkHits: 1,
+            minIdleSeconds: 2.0,
+            wakeCooldownSeconds: 10.0,
+            edgeTriggerOnly: true
+        ))
+
+        engine.notifySystemDidWake(now: 100)
+        // Evening dim room (15_000 < 100_000 sensitive threshold)
+        _ = engine.evaluate(rawLight: 15_000, idleSeconds: 0.5, now: 115)
+        // Lid closes with slight light leak (2_500 <= 15_000/5 = 3_000) within 30s
+        XCTAssertEqual(engine.evaluate(rawLight: 2_500, idleSeconds: 5.0, now: 125), .triggeredSleep(rawValue: 2_500))
+    }
 }
