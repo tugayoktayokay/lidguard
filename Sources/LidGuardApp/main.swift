@@ -4,7 +4,7 @@ import LidGuardCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let appVersion: String = {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4.1"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.4.2"
     }()
     private static let githubURL = URL(string: "https://github.com/tugayoktayokay/lidguard")!
     private static let updateCheckIntervalSeconds: TimeInterval = 24 * 60 * 60
@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var pollTimer: Timer?
     private var updateTimer: Timer?
+    private var activityToken: NSObjectProtocol?
 
     // Persistent menu items so titles & states update LIVE even while the menu is open
     private let menu = NSMenu()
@@ -123,6 +124,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupStatusItem()
         observeWakeEvents()
+        // Prevent macOS App Nap from throttling or suspending the polling timer after sleep/wake
+        // while still allowing normal idle system sleep.
+        activityToken = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep],
+            reason: "Monitor ambient light sensor for lid-close sleep"
+        )
         tick()
         startPolling()
         startUpdateScheduler()
@@ -323,27 +330,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func observeWakeEvents() {
-        NSWorkspace.shared.notificationCenter.addObserver(
+        let nc = NSWorkspace.shared.notificationCenter
+        nc.addObserver(
+            self,
+            selector: #selector(handleSystemWillSleep),
+            name: NSWorkspace.willSleepNotification,
+            object: nil
+        )
+        nc.addObserver(
             self,
             selector: #selector(handleSystemDidWake),
             name: NSWorkspace.didWakeNotification,
             object: nil
         )
+        nc.addObserver(
+            self,
+            selector: #selector(handleScreensDidWake),
+            name: NSWorkspace.screensDidWakeNotification,
+            object: nil
+        )
+    }
+
+    @objc private func handleSystemWillSleep() {
+        engine.notifySystemWillSleep()
     }
 
     @objc private func handleSystemDidWake() {
         engine.notifySystemDidWake(now: Date().timeIntervalSince1970)
         lastEventSummary = tf(.stateWakeCooldown, Int(engine.config.wakeCooldownSeconds))
-        updateUI()
+        restartPolling()
+        tick()
+    }
+
+    @objc private func handleScreensDidWake() {
+        engine.resetCounters()
+        restartPolling()
+        tick()
     }
 
     private func startPolling() {
+        pollTimer?.invalidate()
         pollTimer = Timer(timeInterval: 0.6, repeats: true) { [weak self] _ in
             self?.tick()
         }
         if let pollTimer {
             RunLoop.main.add(pollTimer, forMode: .common)
         }
+    }
+
+    private func restartPolling() {
+        startPolling()
     }
 
     private func startUpdateScheduler() {

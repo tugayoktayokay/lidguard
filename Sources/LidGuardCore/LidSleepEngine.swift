@@ -51,14 +51,21 @@ public final class LidSleepEngine {
     public private(set) var darkHits: Int = 0
     public private(set) var wasBright: Bool = true
     public private(set) var lastRawLight: Int64?
+    public private(set) var postWakePeakLight: Int64 = 0
     public private(set) var wakeCooldownUntil: TimeInterval = 0
 
     public init(config: LidGuardConfig = LidGuardConfig()) {
         self.config = config
     }
 
+    public func notifySystemWillSleep() {
+        darkHits = 0
+        postWakePeakLight = 0
+    }
+
     public func notifySystemDidWake(now: TimeInterval) {
         darkHits = 0
+        postWakePeakLight = 0
         wakeCooldownUntil = now + config.wakeCooldownSeconds
         if config.edgeTriggerOnly {
             wasBright = false
@@ -90,14 +97,29 @@ public final class LidSleepEngine {
             return .pausedExternalDisplay
         }
 
+        // Guard against backward wall-clock jumps (e.g. NTP adjustment after wake)
+        if wakeCooldownUntil - now > config.wakeCooldownSeconds {
+            wakeCooldownUntil = now + config.wakeCooldownSeconds
+        }
+
         if now < wakeCooldownUntil {
             darkHits = 0
+            // Track bright / dim-room light even during cooldown so closing the lid
+            // shortly after waking still arms the next sleep cycle instead of getting stuck.
+            if let light = rawLight {
+                postWakePeakLight = max(postWakePeakLight, light)
+                if light >= config.darkThreshold {
+                    wasBright = true
+                }
+            }
             return .wakeCooldown(remainingSeconds: wakeCooldownUntil - now)
         }
 
         guard let light = rawLight else {
             return .sensorUnavailable
         }
+
+        postWakePeakLight = max(postWakePeakLight, light)
 
         if light >= config.darkThreshold {
             darkHits = 0
@@ -107,8 +129,16 @@ public final class LidSleepEngine {
 
         // Light is below threshold
         if config.edgeTriggerOnly && !wasBright {
-            darkHits = 0
-            return .ignoredAlreadyDark(rawValue: light)
+            // If the user woke in a dim room (below threshold, e.g. evening lighting) and then
+            // physically closed the lid (light drops sharply to near-zero), arm the transition.
+            let significantDimLight = max(Int64(3_000), config.darkThreshold / 5)
+            let lidClosedCeiling = min(Int64(2_000), postWakePeakLight / 4)
+            if postWakePeakLight >= significantDimLight && light <= lidClosedCeiling {
+                wasBright = true
+            } else {
+                darkHits = 0
+                return .ignoredAlreadyDark(rawValue: light)
+            }
         }
 
         if idleSeconds < config.minIdleSeconds {
@@ -120,6 +150,7 @@ public final class LidSleepEngine {
         if darkHits >= max(1, config.requiredDarkHits) {
             darkHits = 0
             wasBright = false
+            postWakePeakLight = 0
             return config.dryRun ? .triggeredDryRun(rawValue: light) : .triggeredSleep(rawValue: light)
         }
 

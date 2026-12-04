@@ -117,4 +117,93 @@ final class LidSleepEngineTests: XCTestCase {
         _ = engine.evaluate(rawLight: 120_000, idleSeconds: 0.0, now: 10, externalDisplayConnected: true)
         XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 15, externalDisplayConnected: true), .triggeredSleep(rawValue: 0))
     }
+
+    func testBrightLightDuringWakeCooldownArmsNextSleep() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 2,
+            minIdleSeconds: 2.0,
+            wakeCooldownSeconds: 10.0,
+            edgeTriggerOnly: true
+        ))
+
+        // First sleep cycle
+        _ = engine.evaluate(rawLight: 150_000, idleSeconds: 0.0, now: 10)
+        _ = engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 11)
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 6.0, now: 12), .triggeredSleep(rawValue: 0))
+
+        // System wakes, user opens lid briefly during the 10s cooldown (bright light seen),
+        // then closes lid before cooldown finishes.
+        engine.notifySystemDidWake(now: 100)
+        XCTAssertEqual(engine.evaluate(rawLight: 120_000, idleSeconds: 0.5, now: 103), .wakeCooldown(remainingSeconds: 7.0))
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 1.0, now: 108), .wakeCooldown(remainingSeconds: 2.0))
+
+        // Once cooldown ends, lid is already closed -> MUST still trigger second sleep!
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 4.0, now: 111), .darkCounting(rawValue: 0, hits: 1, required: 2))
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 112), .triggeredSleep(rawValue: 0))
+    }
+
+    func testSecondSleepCycleAfterWakeInDimRoomWorksViaRelativeDrop() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 2,
+            minIdleSeconds: 2.0,
+            wakeCooldownSeconds: 10.0,
+            edgeTriggerOnly: true
+        ))
+
+        // First sleep works (initial wasBright = true)
+        _ = engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 10)
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 6.0, now: 11), .triggeredSleep(rawValue: 0))
+
+        // Wake in a dim room (25_000 < 50_000 threshold, e.g. evening lamp)
+        engine.notifySystemDidWake(now: 100)
+        _ = engine.evaluate(rawLight: 25_000, idleSeconds: 0.2, now: 105)
+        // Still open in dim room after cooldown -> should NOT sleep while open
+        XCTAssertEqual(engine.evaluate(rawLight: 25_000, idleSeconds: 10.0, now: 115), .ignoredAlreadyDark(rawValue: 25_000))
+
+        // User physically closes lid -> light drops sharply from 25_000 to 0
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 5.0, now: 120), .darkCounting(rawValue: 0, hits: 1, required: 2))
+        XCTAssertEqual(engine.evaluate(rawLight: 0, idleSeconds: 6.0, now: 121), .triggeredSleep(rawValue: 0))
+    }
+
+    func testMultipleConsecutiveSleepWakeCycles() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 2,
+            minIdleSeconds: 2.0,
+            wakeCooldownSeconds: 10.0,
+            edgeTriggerOnly: true
+        ))
+
+        for cycle in 0..<3 {
+            let base = TimeInterval(cycle * 100)
+            _ = engine.evaluate(rawLight: 100_000, idleSeconds: 0.5, now: base + 20)
+            _ = engine.evaluate(rawLight: 0, idleSeconds: 3.0, now: base + 25)
+            XCTAssertEqual(
+                engine.evaluate(rawLight: 0, idleSeconds: 4.0, now: base + 26),
+                .triggeredSleep(rawValue: 0),
+                "Cycle \(cycle + 1) failed to trigger sleep"
+            )
+            engine.notifySystemWillSleep()
+            engine.notifySystemDidWake(now: base + 50)
+        }
+    }
+
+    func testClockJumpBackwardsDoesNotFreezeCooldown() {
+        let engine = LidSleepEngine(config: LidGuardConfig(
+            darkThreshold: 50_000,
+            requiredDarkHits: 1,
+            minIdleSeconds: 2.0,
+            wakeCooldownSeconds: 10.0,
+            edgeTriggerOnly: true
+        ))
+
+        engine.notifySystemDidWake(now: 10_000)
+        // NTP adjusts wall clock backwards by 1 hour
+        let outcome = engine.evaluate(rawLight: 100_000, idleSeconds: 0.0, now: 6_400)
+        XCTAssertEqual(outcome, .wakeCooldown(remainingSeconds: 10.0))
+        // 11 seconds later, cooldown must have expired
+        XCTAssertEqual(engine.evaluate(rawLight: 100_000, idleSeconds: 0.0, now: 6_411), .bright(rawValue: 100_000))
+    }
 }

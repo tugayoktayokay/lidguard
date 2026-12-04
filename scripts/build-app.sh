@@ -40,9 +40,9 @@ cat << 'PLIST' > "$CONTENTS_DIR/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.4.1</string>
+    <string>1.4.2</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>
@@ -53,8 +53,15 @@ cat << 'PLIST' > "$CONTENTS_DIR/Info.plist"
 </plist>
 PLIST
 
-echo "==> Ad-hoc signing ${APP_NAME}.app..."
-codesign --force --deep --sign - "$APP_BUNDLE"
+if [[ -z "${SIGN_IDENTITY:-}" ]]; then
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/"OpenSuite OSS"/{print $2; exit}')"
+    if [[ -z "$SIGN_IDENTITY" ]]; then
+        SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application:/{print $2; exit}')"
+    fi
+    SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+fi
+echo "==> Signing ${APP_NAME}.app with: $SIGN_IDENTITY"
+codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_BUNDLE"
 
 echo "==> Creating release archive..."
 ZIP_PATH="$DIST_DIR/${APP_NAME}-macOS-arm64.zip"
